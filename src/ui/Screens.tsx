@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LANDMARKS, Landmark, BUILDING_META } from "@/data/landmarks";
-import { META } from "@/lib/campus";
+import { BUILDINGS, LANDMARKS, Landmark, BUILDING_META } from "@/data/landmarks";
+import { CAMPUS_ROADS, META } from "@/lib/campus";
+import { findCampusRoute, nearestPointOnRoad } from "@/lib/directions";
+import { ENTRANCES, nearestRoadPoint } from "@/lib/placement";
 import { runtime } from "@/state/runtime";
 import { Quality, Weather, useGame } from "@/state/useGame";
 import { resumeAudio } from "@/game/env/audio";
 import { fmtTime, Key, VerificationBadge } from "./Hud";
 import { MAP, MAP_H, MAP_W, staticMap, toMap } from "./mapCanvas";
+import { P2 } from "@/lib/geo";
 
 function TowerMark({ className = "" }: { className?: string }) {
   return (
@@ -216,13 +219,85 @@ export function PauseMenu() {
 
 const CAT_COLOR: Record<string, string> = { academic: "#f2c14e", heritage: "#f4efe1", gate: "#ef6f6c", hostel: "#f29e4c", ground: "#8fd16a", water: "#6cc4e8", facility: "#c9a0dc" };
 
+interface MapDestination {
+  id: string;
+  name: string;
+  category: string;
+  position: P2;
+  description: string;
+  landmark?: Landmark;
+  roadId?: number;
+  searchText: string;
+}
+
 export function MapScreen() {
   const open = useGame((s) => s.mapOpen);
   const discovered = useGame((s) => s.discovered);
   const waypoint = useGame((s) => s.waypoint);
-  const [selected, setSelected] = useState<Landmark | null>(null);
+  const routeTarget = useGame((s) => s.routeTarget);
+  const inside = useGame((s) => s.inside);
+  const [selected, setSelected] = useState<MapDestination | null>(null);
+  const [query, setQuery] = useState("");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [me, setMe] = useState({ x: 0, z: 0, yaw: 0 });
+
+  const destinations = useMemo(() => {
+    const places: MapDestination[] = LANDMARKS.map((landmark) => ({
+      id: `landmark:${landmark.id}`,
+      name: landmark.name,
+      category: landmark.category,
+      position: landmark.arrival ?? nearestRoadPoint(landmark.position[0], landmark.position[1]).p,
+      description: landmark.purpose,
+      landmark,
+      searchText: `${landmark.name} ${landmark.category} ${landmark.category === "facility" ? "service services" : ""} ${landmark.purpose}`.toLowerCase(),
+    }));
+    const landmarkNames = new Set(LANDMARKS.map((landmark) => landmark.name.toLowerCase()));
+    let unnamedBuildingNumber = 0;
+    for (const building of BUILDINGS) {
+      if (landmarkNames.has(building.name.toLowerCase())) continue;
+      const name = building.name === "Campus building"
+        ? `Unnamed campus building ${++unnamedBuildingNumber}`
+        : building.name;
+      const entrance = ENTRANCES.get(building.name);
+      const position: P2 = entrance
+        ? [entrance.pos[0] + entrance.normal[0] * 7, entrance.pos[1] + entrance.normal[1] * 7]
+        : nearestRoadPoint(building.center[0], building.center[1]).p;
+      places.push({
+        id: `building:${building.id}`,
+        name,
+        category: "building",
+        position,
+        description: building.meta.note ?? `${building.meta.levels}-storey campus building.`,
+        searchText: `${name} building ${building.meta.style} ${building.meta.note ?? ""}`.toLowerCase(),
+      });
+    }
+
+    const roadCounts = new Map<string, number>();
+    for (const road of [...CAMPUS_ROADS].sort((a, b) => a.id - b.id)) {
+      const type = road.kind === "path" || road.kind === "footway" || road.kind === "track"
+        ? "Campus footpath"
+        : `${road.kind[0].toUpperCase()}${road.kind.slice(1)} road`;
+      const ordinal = (roadCounts.get(type) ?? 0) + 1;
+      roadCounts.set(type, ordinal);
+      const name = road.name ?? `${type} ${ordinal}`;
+      const middle = road.pts[Math.floor(road.pts.length / 2)];
+      places.push({
+        id: `road:${road.id}`,
+        name,
+        category: "road",
+        position: middle,
+        description: road.name ? `Mapped campus ${road.kind} road.` : `Unnamed campus ${road.kind} segment. Roads in this map are not individually named.`,
+        roadId: road.id,
+        searchText: `${name} road ${road.kind} path campus`.toLowerCase(),
+      });
+    }
+    return places.sort((a, b) => a.name.localeCompare(b.name));
+  }, []);
+
+  const filteredDestinations = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return destinations.filter((destination) => !term || destination.searchText.includes(term)).slice(0, 100);
+  }, [destinations, query]);
 
   useEffect(() => {
     if (!open) return;
@@ -233,14 +308,17 @@ export function MapScreen() {
     setMe({ x: runtime.player.x, z: runtime.player.z, yaw: runtime.player.yaw });
   }, [open]);
 
-  const sorted = useMemo(() => [...LANDMARKS].sort((a, b) => a.name.localeCompare(b.name)), []);
+  const route = useMemo(
+    () => (open && routeTarget && !inside ? findCampusRoute([me.x, me.z], routeTarget.position) : null),
+    [inside, me.x, me.z, open, routeTarget],
+  );
   if (!open) return null;
   const g = useGame.getState();
-  const inside = g.inside;
   const pct = (x: number, z: number) => {
     const [mx, my] = toMap(x, z);
     return { left: `${(mx / MAP_W) * 100}%`, top: `${(my / MAP_H) * 100}%` };
   };
+  const landmarkDestination = (landmark: Landmark) => destinations.find((destination) => destination.id === `landmark:${landmark.id}`);
   const close = () => {
     g.set({ mapOpen: false });
     lockPointer();
@@ -263,19 +341,44 @@ export function MapScreen() {
             <canvas ref={canvasRef} className="h-full w-full rounded-lg border border-white/15" />
             {LANDMARKS.map((lm) => {
               const known = !!discovered[lm.id];
-              const sel = selected?.id === lm.id;
+              const sel = selected?.id === `landmark:${lm.id}`;
               return (
                 <button
                   key={lm.id}
-                  onClick={() => setSelected(lm)}
+                  onClick={() => {
+                    const destination = landmarkDestination(lm);
+                    if (destination) setSelected(destination);
+                  }}
                   style={{ ...pct(lm.position[0], lm.position[1]), background: known ? CAT_COLOR[lm.category] : "#6b6b6b" }}
-                  className={`group absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-stone-900 shadow transition hover:scale-150 ${sel ? "scale-150 ring-2 ring-white" : ""} ${waypoint === lm.id ? "ring-2 ring-amber-300" : ""}`}
+                  className={`group absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-stone-900 shadow transition hover:scale-150 ${sel ? "scale-150 ring-2 ring-white" : ""} ${waypoint === lm.id || routeTarget?.id === `landmark:${lm.id}` ? "ring-2 ring-green-400" : ""}`}
                   title={lm.name}
                 >
                   <span className={`pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 whitespace-nowrap rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-white ${sel ? "block" : "hidden group-hover:block"}`}>{lm.name}</span>
                 </button>
               );
             })}
+            {route && (
+              <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 ${MAP_W} ${MAP_H}`} preserveAspectRatio="none" aria-hidden="true">
+                <polyline
+                  points={route.points.map((point) => toMap(point[0], point[1]).join(",")).join(" ")}
+                  fill="none"
+                  stroke="#0b172b"
+                  strokeWidth="8"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  opacity="0.8"
+                />
+                <polyline
+                  points={route.points.map((point) => toMap(point[0], point[1]).join(",")).join(" ")}
+                  fill="none"
+                  stroke="#3b82f6"
+                  strokeWidth="4"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              </svg>
+            )}
+            {routeTarget && <span className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-green-200 bg-green-500 shadow-[0_0_16px_#22c55e]" style={pct(routeTarget.position[0], routeTarget.position[1])} />}
             {!inside && (
               <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" style={pct(me.x, me.z)}>
                 <div className="h-0 w-0 border-x-[7px] border-b-[18px] border-x-transparent border-b-red-500 drop-shadow-[0_0_3px_#fff]" style={{ transform: `rotate(${Math.PI - me.yaw}rad)` }} />
@@ -296,51 +399,89 @@ export function MapScreen() {
         </div>
       </div>
 
-      <aside className="flex w-[340px] shrink-0 flex-col border-l border-white/10 bg-black/40 p-5">
+      <aside className="flex w-[340px] min-h-0 shrink-0 flex-col border-l border-white/10 bg-black/40 p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <label className="mb-3 block">
+          <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.3em] text-amber-200/90">Search campus places</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Building, road, hospital..."
+            aria-label="Search buildings, roads, and services"
+            className="w-full rounded border border-white/20 bg-black/50 px-3 py-2 text-sm text-white outline-none placeholder:text-stone-500 focus:border-amber-300"
+          />
+        </label>
+        {routeTarget && (
+          <div className="mb-3 rounded-lg border border-amber-200/30 bg-amber-200/10 p-3 text-xs">
+            <div className="font-semibold text-amber-100">Route to {routeTarget.name}</div>
+            {inside ? (
+              <p className="mt-1 text-stone-300">Exit the building to calculate an outdoor route.</p>
+            ) : route ? (
+              <p className="mt-1 text-stone-300">{Math.round(route.distance)} m · about {Math.max(1, Math.ceil(route.distance / 78))} min on foot</p>
+            ) : (
+              <p className="mt-1 text-stone-300">No walkable route found in the campus road network.</p>
+            )}
+          </div>
+        )}
         {selected ? (
           <div className="mb-4 rounded-lg border border-white/15 bg-white/5 p-4">
             <div className="text-[10px] uppercase tracking-[0.3em] text-amber-200/90">{selected.category}</div>
             <h3 className="mt-0.5 font-serif text-xl">{selected.name}</h3>
-            <div className="mt-2">
-              <VerificationBadge v={selected.verification} />
-            </div>
-            <p className="mt-3 text-[13px] leading-relaxed text-stone-300">{selected.purpose}</p>
-            {selected.history !== "—" && <p className="mt-2 text-[12px] leading-relaxed text-stone-400">{selected.history}</p>}
+            {selected.landmark && <div className="mt-2"><VerificationBadge v={selected.landmark.verification} /></div>}
+            <p className="mt-3 text-[13px] leading-relaxed text-stone-300">{selected.description}</p>
             <div className="mt-4 flex gap-2">
+              {selected.landmark && (
+                <button
+                  disabled={!discovered[selected.landmark.id]}
+                  onClick={() => {
+                    if (!selected.landmark) return;
+                    g.fastTravel(selected.landmark.id);
+                    lockPointer();
+                  }}
+                  className="flex-1 rounded-sm bg-amber-300 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-stone-900 enabled:hover:bg-amber-200 disabled:cursor-not-allowed disabled:bg-stone-700 disabled:text-stone-400"
+                >
+                  {discovered[selected.landmark.id] ? "Fast travel" : "Not discovered"}
+                </button>
+              )}
               <button
-                disabled={!discovered[selected.id]}
                 onClick={() => {
-                  g.fastTravel(selected.id);
-                  lockPointer();
-                }}
-                className="flex-1 rounded-sm bg-amber-300 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-stone-900 enabled:hover:bg-amber-200 disabled:cursor-not-allowed disabled:bg-stone-700 disabled:text-stone-400"
-              >
-                {discovered[selected.id] ? "Fast travel" : "Not discovered"}
-              </button>
-              <button
-                onClick={() => {
-                  g.set({ waypoint: waypoint === selected.id ? null : selected.id });
+                  if (routeTarget?.id === selected.id) {
+                    g.set({ routeTarget: null, waypoint: null });
+                  } else {
+                    const roadPoint = selected.roadId === undefined
+                      ? null
+                      : nearestPointOnRoad([runtime.player.x, runtime.player.z], selected.roadId);
+                    g.set({
+                      routeTarget: { id: selected.id, name: selected.name, category: selected.category, position: roadPoint ?? selected.position },
+                      waypoint: selected.landmark?.id ?? null,
+                    });
+                  }
                 }}
                 className="flex-1 rounded-sm border border-white/25 px-3 py-2 text-[11px] uppercase tracking-[0.2em] hover:bg-white/10"
               >
-                {waypoint === selected.id ? "Clear waypoint" : "Set waypoint"}
+                {routeTarget?.id === selected.id ? "Clear route" : "Show route"}
               </button>
             </div>
-            {!discovered[selected.id] && <p className="mt-2 text-[11px] text-stone-500">Walk there once to unlock fast travel. A waypoint will guide you.</p>}
+            {selected.landmark && !discovered[selected.landmark.id] && <p className="mt-2 text-[11px] text-stone-500">Walk there once to unlock fast travel.</p>}
           </div>
         ) : (
-          <p className="mb-4 text-sm text-stone-400">Select a landmark on the map or from the list to read about it, set a waypoint, or fast travel.</p>
+          <p className="mb-3 text-sm text-stone-400">Search or select a campus place to see a walking route.</p>
         )}
-        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-stone-400">Destinations</div>
-        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
-          {sorted.map((lm) => (
-            <button key={lm.id} onClick={() => setSelected(lm)} className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] transition hover:bg-white/10 ${selected?.id === lm.id ? "bg-white/10" : ""}`}>
-              <i className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: discovered[lm.id] ? CAT_COLOR[lm.category] : "#6b6b6b" }} />
-              <span className={discovered[lm.id] ? "" : "text-stone-400"}>{lm.name}</span>
+        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-stone-400">
+          {query ? `${filteredDestinations.length} matching destinations` : "Destinations"}
+        </div>
+        <div className="max-h-[35vh] space-y-0.5 overflow-y-auto pr-1">
+          {filteredDestinations.map((destination) => (
+            <button key={destination.id} onClick={() => setSelected(destination)} className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] transition hover:bg-white/10 ${selected?.id === destination.id ? "bg-white/10" : ""}`}>
+              <i className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: destination.landmark ? CAT_COLOR[destination.landmark.category] : destination.category === "road" ? "#d8d4c8" : "#c9a0dc" }} />
+              <span>{destination.name}</span>
             </button>
           ))}
+          {filteredDestinations.length === 0 && <p className="px-2 py-3 text-sm text-stone-500">No campus places match that search.</p>}
         </div>
-        <button onClick={close} className="mt-4 rounded-sm border border-white/25 px-4 py-2.5 text-xs uppercase tracking-[0.25em] hover:bg-white/10">
+        </div>
+        <button onClick={close} className="mt-4 shrink-0 rounded-sm border border-white/25 px-4 py-2.5 text-xs uppercase tracking-[0.25em] hover:bg-white/10">
           Back to campus
         </button>
       </aside>

@@ -35,6 +35,7 @@ const PLAQUES = LANDMARKS.map((lm) => {
  */
 export function LandmarkSystems() {
   const waypoint = useGame((s) => s.waypoint);
+  const routeTarget = useGame((s) => s.routeTarget);
   const beam = useRef<THREE.Mesh>(null);
   const acc = useRef(0);
 
@@ -96,7 +97,13 @@ export function LandmarkSystems() {
       }
     }
     if (near !== g.nearLandmark) g.set({ nearLandmark: near });
-    if (g.waypoint) {
+    if (g.routeTarget) {
+      if (Math.hypot(g.routeTarget.position[0] - p.x, g.routeTarget.position[1] - p.z) < 10) {
+        const name = g.routeTarget.name;
+        g.set({ routeTarget: null, waypoint: null });
+        g.showToast(`Arrived: ${name}`);
+      }
+    } else if (g.waypoint) {
       const w = landmarkById(g.waypoint);
       if (w && Math.hypot(w.position[0] - p.x, w.position[1] - p.z) < 18) {
         g.set({ waypoint: null });
@@ -108,7 +115,7 @@ export function LandmarkSystems() {
   const plaqueGeo = useMemo(() => new THREE.BoxGeometry(0.9, 0.06, 0.6), []);
   const postGeo = useMemo(() => new THREE.BoxGeometry(0.12, 0.9, 0.12), []);
   const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: "#b08d3c", metalness: 0.8, roughness: 0.35, emissive: "#5a4210", emissiveIntensity: 0.5 }), []);
-  const wp = waypoint ? landmarkById(waypoint) : null;
+  const wp = routeTarget ?? (waypoint ? landmarkById(waypoint) : null);
 
   return (
     <group>
@@ -121,7 +128,7 @@ export function LandmarkSystems() {
       {wp && (
         <mesh ref={beam} position={[wp.position[0], 60, wp.position[1]]}>
           <cylinderGeometry args={[1.6, 1.6, 120, 16, 1, true]} />
-          <meshBasicMaterial color="#ffd166" transparent opacity={0.25} depthWrite={false} side={THREE.DoubleSide} fog={false} />
+          <meshBasicMaterial color="#22c55e" transparent opacity={0.25} depthWrite={false} side={THREE.DoubleSide} fog={false} />
         </mesh>
       )}
     </group>

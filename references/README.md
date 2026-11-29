@@ -39,8 +39,11 @@ and a confidence score. Photo credits and licences: [ATTRIBUTION.md](ATTRIBUTION
 | Netaji Bhavan, Amenities Centre | 2 official photos | yes; map-pin positions, estimated size | yes | low-medium |
 | Oval Pavilion | 1 official photo | yes; **position is a guess** | yes | low |
 | Meditation Centre | 1 official photo | yes – open red-roofed pavilion | not yet | medium |
+| Study Park | unnamed OSM recreation ground | shaded reading court; exact use and layout are inferred | yes | low |
+| Crematorium | user-provided coordinates (22.556437, 88.305959) | map destination only at the cemetery's location; no 3D building is modelled | position supplied by user | — |
+| Alumni Swimming Pool | 3 Commons photos | pool outline with a low wall and access gap | yes | low |
 | Third Gate | 1 photo of the approach road only | no – generic pillars | no | low |
-| Statues, open-air stage, cemetery | photos held | yes – from the photos; **positions approximate** | yes | appearance medium / position low |
+| Statues, open-air stage, cemetery | photos held | yes – from the photos; cemetery at user-provided coordinates, other positions approximate | yes | appearance medium / position low |
 
 ## Honest summary
 Seven landmarks are now rebuilt from photographs and compared against them: Clock Tower, Centenary
@@ -51,6 +54,9 @@ guessed positions. The Library's entrance front is rebuilt from two video thumbn
 Institute Hall, the IT and Civil blocks, Downing and Pandya halls, and the Third Gate. The official photos for the
 academic core are small (400 px), so those rebuilds are right in massing, storeys and colour but
 approximate in detail. Models remain stylised low-poly geometry – recognisable, not photorealistic.
+The Study Park is a requested approximation, not a verified surveyed site. The gymnasium
+destination uses user-provided coordinates; its 3D building representation remains Slater Hall,
+matching the institute's gymnasium-entrance photo.
 
 ## Realism pass
 A later pass re-examined the photographs in this directory plus image-search thumbnails for the Main Building,

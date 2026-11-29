@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { BUILDINGS, LANDMARKS, landmarkById } from "@/data/landmarks";
+import { findCampusRoute } from "@/lib/directions";
+import type { P2 } from "@/lib/geo";
 import { runtime } from "@/state/runtime";
 import { useGame } from "@/state/useGame";
 import { INTERIORS } from "@/game/world/Interiors";
@@ -61,6 +63,94 @@ function FlightChip() {
   );
 }
 
+function pointAlongRoute(points: P2[], distance: number): P2 {
+  let remaining = distance;
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x, z] = points[i];
+    const [nx, nz] = points[i + 1];
+    const length = Math.hypot(nx - x, nz - z);
+    if (length >= remaining) {
+      const t = remaining / (length || 1);
+      return [x + (nx - x) * t, z + (nz - z) * t];
+    }
+    remaining -= length;
+  }
+  return points[points.length - 1] ?? [0, 0];
+}
+
+function nextTurn(points: P2[]): string {
+  let distance = 0;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [px, pz] = points[i - 1];
+    const [x, z] = points[i];
+    const [nx, nz] = points[i + 1];
+    const firstLength = Math.hypot(x - px, z - pz);
+    const firstYaw = Math.atan2(x - px, z - pz);
+    const nextYaw = Math.atan2(nx - x, nz - z);
+    let turn = nextYaw - firstYaw;
+    while (turn > Math.PI) turn -= Math.PI * 2;
+    while (turn < -Math.PI) turn += Math.PI * 2;
+    distance += firstLength;
+    if (distance > 5 && Math.abs(turn) > 0.45) {
+      const instruction = distance < 10 ? "now" : `in ${Math.round(distance)} m`;
+      return `Turn ${turn > 0 ? "left" : "right"} ${instruction}`;
+    }
+  }
+  return "Continue along the campus path";
+}
+
+function NavigationGuide() {
+  const target = useGame((s) => s.routeTarget);
+  const inside = useGame((s) => s.inside);
+  const flying = useGame((s) => s.flying);
+  const [guidance, setGuidance] = useState<{ distance: number; relativeYaw: number; instruction: string } | null>(null);
+
+  useEffect(() => {
+    if (!target || inside || flying) {
+      setGuidance(null);
+      return;
+    }
+    const update = () => {
+      const player = runtime.player;
+      const route = findCampusRoute([player.x, player.z], target.position);
+      if (!route) {
+        setGuidance({ distance: 0, relativeYaw: 0, instruction: "No walkable route found" });
+        return;
+      }
+      const aim = pointAlongRoute(route.points, Math.min(18, route.distance));
+      const relativeYaw = Math.atan2(aim[0] - player.x, aim[1] - player.z) - runtime.camYaw;
+      setGuidance({
+        distance: route.distance,
+        relativeYaw: Math.atan2(Math.sin(relativeYaw), Math.cos(relativeYaw)),
+        instruction: nextTurn(route.points),
+      });
+    };
+    update();
+    const timer = setInterval(update, 700);
+    return () => clearInterval(timer);
+  }, [flying, inside, target]);
+
+  if (!target || inside || flying || !guidance) return null;
+  return (
+    <div className="absolute right-5 top-16 flex w-[min(280px,72vw)] items-center gap-3 rounded-lg border border-blue-300/30 bg-stone-950/85 p-3 text-white shadow-xl backdrop-blur-md">
+      <div
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-blue-300/40 bg-blue-500/15 transition-transform"
+        style={{ transform: `rotate(${guidance.relativeYaw}rad)` }}
+        aria-label="Direction to next point on route"
+      >
+        <svg viewBox="0 0 24 24" className="h-7 w-7 fill-blue-400" aria-hidden="true">
+          <path d="M12 2 4.5 21l7.5-4 7.5 4L12 2Z" />
+        </svg>
+      </div>
+      <div className="min-w-0">
+        <div className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-blue-200">To {target.name}</div>
+        <div className="mt-0.5 text-sm font-semibold">{guidance.instruction}</div>
+        <div className="mt-0.5 text-[11px] text-stone-300">{Math.round(guidance.distance)} m · follow the blue path</div>
+      </div>
+    </div>
+  );
+}
+
 export function Hud() {
   const time = useGame((s) => s.timeOfDay);
   const weather = useGame((s) => s.weather);
@@ -85,6 +175,7 @@ export function Hud() {
   return (
     <div className="pointer-events-none absolute inset-0 text-white">
       <Minimap />
+      <NavigationGuide />
       <div className="absolute left-5 top-[222px] flex w-[190px] items-center justify-between rounded bg-black/45 px-2.5 py-1 text-[12px] backdrop-blur-sm">
         <span className="font-mono font-semibold tracking-wide">{fmtTime(time)}</span>
         <span className="text-white/75">{WEATHER_LABEL[weather]}</span>

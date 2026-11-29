@@ -177,6 +177,9 @@ export interface Landmark {
 
 const at = (name: string): P2 => buildingByName(name)?.center ?? [0, 0];
 const ll = (lat: number, lon: number) => latLonToWorld(lat, lon);
+export const CEMETERY_SITE_POSITION: P2 = ll(22.556437, 88.305959);
+const TAGORE_STATUE_POSITION: P2 = ll(22.556727, 88.307251);
+const GYMNASIUM_POSITION: P2 = ll(22.555655, 88.303392);
 
 export const LANDMARKS: Landmark[] = [
   {
@@ -314,6 +317,7 @@ export const LANDMARKS: Landmark[] = [
 // Structures modelled in src/game/world/Extras.tsx from the institute's campus-page photographs.
 {
   const oval = GREENS.find((g) => g.name === "Oval");
+  const amenitiesPosition = ll(22.5565475, 88.3077206);
   // Safety net: if the Netaji Bhavan map pin ever falls inside the Lords pitch polygon, slide it
   // south until it is clear (with the current data the pin is already just outside, so this is a no-op).
   const lords = GREENS.find((g) => g.name === "Lords");
@@ -336,7 +340,7 @@ export const LANDMARKS: Landmark[] = [
       note: "Appearance is from the official photo. Position is a map pin; footprint size and orientation are estimated.", discoverRadius: 30,
     },
     {
-      id: "amenities-centre", name: "Students' Amenities Centre", category: "facility", position: ll(22.5565475, 88.3077206), verification: "approx",
+      id: "amenities-centre", name: "Students' Amenities Centre", category: "facility", position: amenitiesPosition, verification: "approx",
       sources: [GM + " 'Students' Amenities Centre, IIEST Shibpur'", "oldwww.iiests.ac.in campus page"],
       purpose: "Single-storey students' amenities block.", history: "—",
       note: "Appearance is from the official photo. Position is a map pin; footprint size and orientation are estimated.", discoverRadius: 30,
@@ -346,6 +350,30 @@ export const LANDMARKS: Landmark[] = [
       sources: ["oldwww.iiests.ac.in campus page – 'Pavilion Oval'"],
       purpose: "Stepped spectators' gallery with a green canopy at the edge of the Oval.", history: "—",
       note: "Appearance is from the official photo. No map shows where on the Oval it stands; the north edge is a guess.", discoverRadius: 30,
+    },
+    {
+      id: "tagore-statue", name: "Rabindranath Tagore Statue", category: "heritage", position: TAGORE_STATUE_POSITION, verification: "approx",
+      sources: ["User-provided coordinates: 22.556727, 88.307251", "Wikimedia Commons – Rabindranath Tagore Statue and Statue Area (2013, Biswarup Ganguly, CC BY 3.0)"],
+      purpose: "Bronze statue beside the lake between the University Guest House and Students' Amenities Centre.", history: "Rabindranath Tagore (1861–1941) was a Bengali poet, writer and Nobel laureate.",
+      note: "The map location uses user-provided coordinates; the 3D statue is placed on nearby free lakeshore ground.", discoverRadius: 28,
+    },
+    {
+      id: "gymnasium", name: "Gymnasium", category: "facility", position: GYMNASIUM_POSITION, verification: "approx",
+      sources: ["User-provided coordinates: 22.555655, 88.303392", OSM + " way 517920618 'Slater Hall'", "oldwww.iiests.ac.in campus page – 'Gymnasium Entrance'"],
+      purpose: "Campus gymnasium.", history: "—",
+      note: "The destination uses user-provided coordinates. The institute's gymnasium entrance photograph shows Slater Hall, which remains the 3D building representation.", discoverRadius: 35,
+    },
+    {
+      id: "study-park", name: "Study Park", category: "ground", position: GREENS.find((g) => g.id === 517922494)?.center ?? [-140, -171], verification: "approx",
+      sources: [OSM + " way 517922494 (unnamed recreation ground)"],
+      purpose: "Quiet outdoor study area with shaded seating.", history: "—",
+      note: "The map records an unnamed recreation ground here; its use as a study park is an approximation.", discoverRadius: 35,
+    },
+    {
+      id: "crematorium", name: "Crematorium", category: "facility", position: CEMETERY_SITE_POSITION, verification: "approx",
+      sources: ["User-provided coordinates: 22.556437, 88.305959"],
+      purpose: "Crematorium and memorial grounds.", history: "—",
+      note: "Location is based on user-provided coordinates. No 3D building is modelled here.", discoverRadius: 30,
     },
   );
 }

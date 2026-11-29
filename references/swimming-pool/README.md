@@ -1,13 +1,13 @@
 # Swimming Pool
 
 **Reconstruction confidence:** low  
-**Implementation:** Terrain.tsx (pool polygon only)
+**Implementation:** Terrain.tsx (pool polygon), Extras.tsx (low perimeter wall)
 
 ## Verified from the photographs
 - Alumni Swimming Pool: outdoor pool with a low changing block.
 
 ## Not verified / known differences
-Only the water rectangle is rendered.
+The mapped pool polygon is rendered with a low perimeter wall and a single access gap. The surrounding sports-centre footprint and building remain approximate.
 
 ## Reference photographs (Wikimedia Commons, freely licensed)
 | File | Author | Licence | Source |

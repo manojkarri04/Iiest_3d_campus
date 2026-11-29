@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { buildingByName, landmarkById } from "@/data/landmarks";
+import { GREENS } from "@/lib/campus";
 import { GeoBuilder } from "@/lib/geoBuilder";
 import { textTexture } from "@/lib/textures";
 import { GATES } from "./Boundary";
@@ -124,14 +125,26 @@ function NetajiBhavan({ mats }: { mats: Mats }) {
     for (const sx of [-1, 1]) cream.box((sx * W) / 2, H / 2, 0, 0.5, H, D + 0.3);
     cream.box(0, H + 0.15, 0, W + 2.2, 0.3, D + 2.4); // deep roof overhang
     orange.box(0, H + 0.36, 0, W + 2.4, 0.12, D + 2.6);
-    for (const y of [1.9, 5.5]) for (const x of [-4.5, 0, 4.5]) glass.box(x, y, D / 2 + 0.02, 1.6, 1.5, 0.06);
+    for (const y of [1.9, 5.5]) for (const x of [-4.5, 0, 4.5]) {
+      cream.box(x, y, D / 2 + 0.08, 1.9, 1.8, 0.16);
+      glass.box(x, y, D / 2 + 0.18, 1.55, 1.45, 0.08);
+      cream.box(x, y, D / 2 + 0.24, 0.08, 1.45, 0.08);
+      cream.box(x, y, D / 2 + 0.24, 1.55, 0.08, 0.08);
+    }
+    // Recessed entrance and a shallow orange-edged canopy make the main frontage legible.
+    cream.box(-3.2, 1.45, D / 2 + 0.44, 3.7, 2.9, 0.9);
+    glass.box(-3.2, 1.3, D / 2 + 0.92, 2.2, 2.4, 0.08);
+    cream.box(-3.2, 1.3, D / 2 + 0.99, 0.08, 2.3, 0.08);
+    orange.box(-3.2, 3.05, D / 2 + 0.44, 4.2, 0.14, 1.2);
+    cream.box(-3.2, 0.12, D / 2 + 1.45, 4.4, 0.24, 1.8);
     // two-storey verandah on the east end
     const vx = W / 2 + 1.6;
-    for (const sz of [-1, 0, 1]) cream.box(vx + 1.3, H / 2, sz * (D / 2 - 0.4), 0.35, H, 0.35);
+    for (const sz of [-1, 0, 1]) cream.box(vx + 1.3, H / 2, sz * (D / 2 - 0.4), 0.42, H, 0.42);
     for (const y of [3.5, H - 0.1]) {
       cream.box(vx, y, 0, 3.4, 0.22, D);
       orange.box(vx, y + 0.17, 0, 3.6, 0.12, D + 0.2);
     }
+    for (const y of [1.1, 4.8]) cream.box(vx, y, 0, 3.1, 0.12, D - 0.5);
     return { ribs: ribs.build(), cream: cream.build(), orange: orange.build(), glass: glass.build() };
   }, []);
   return (
@@ -141,6 +154,49 @@ function NetajiBhavan({ mats }: { mats: Mats }) {
       <mesh geometry={geo.orange} material={mats.orange} castShadow />
       <mesh geometry={geo.glass} material={mats.glass} />
     </Block>
+  );
+}
+
+/** Low perimeter walls around the pool, with a clear entrance on the first boundary edge. */
+function PoolEnclosure({ mats }: { mats: Mats }) {
+  const pool = GREENS.find((g) => g.kind === "pool");
+  const built = useMemo(() => {
+    if (!pool) return null;
+    const wall = new GeoBuilder();
+    const cap = new GeoBuilder();
+    const segments: { x: number; z: number; len: number; rot: number }[] = [];
+    const height = 1.25;
+    for (let i = 0; i < pool.pts.length; i++) {
+      const a = pool.pts[i];
+      const b = pool.pts[(i + 1) % pool.pts.length];
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz);
+      const halfGate = Math.min(1.5 / len, 0.4);
+      const ranges: [number, number][] = i === 0 ? [[0, 0.5 - halfGate], [0.5 + halfGate, 1]] : [[0, 1]];
+      for (const [t0, t1] of ranges) {
+        const x = a[0] + (b[0] - a[0]) * ((t0 + t1) / 2);
+        const z = a[1] + (b[1] - a[1]) * ((t0 + t1) / 2);
+        const segmentLength = len * (t1 - t0);
+        const rot = -Math.atan2(dz, dx);
+        wall.box(x, height / 2, z, segmentLength, height, 0.28, rot);
+        cap.box(x, height + 0.04, z, segmentLength + 0.08, 0.08, 0.38, rot);
+        segments.push({ x, z, len: segmentLength, rot });
+      }
+    }
+    return { wall: wall.build(), cap: cap.build(), segments, height };
+  }, [pool]);
+  if (!built) return null;
+  return (
+    <group>
+      <mesh geometry={built.wall} material={mats.white} castShadow receiveShadow />
+      <mesh geometry={built.cap} material={mats.blue} castShadow />
+      <RigidBody type="fixed" colliders={false}>
+        {built.segments.map((s, i) => (
+          <CuboidCollider key={i} args={[s.len / 2, built.height / 2, 0.14]} position={[s.x, built.height / 2, s.z]} rotation={[0, s.rot, 0]} />
+        ))}
+      </RigidBody>
+    </group>
   );
 }
 
@@ -285,6 +341,7 @@ export function Extras() {
       <AmenitiesCentre mats={mats} />
       <OvalPavilion mats={mats} />
       <MeditationCentre mats={mats} />
+      <PoolEnclosure mats={mats} />
     </group>
   );
 }

@@ -1,11 +1,19 @@
 import { create } from "zustand";
 import { runtime } from "./runtime";
 import { LANDMARKS, landmarkById } from "@/data/landmarks";
+import { P2 } from "@/lib/geo";
 
 export type Phase = "loading" | "menu" | "playing";
 export type Weather = "clear" | "haze" | "overcast" | "rain";
 export type Quality = "auto" | "low" | "medium" | "high";
 export type InteriorId = "main" | "library";
+
+export interface RouteTarget {
+  id: string;
+  name: string;
+  category: string;
+  position: P2;
+}
 
 export interface Settings {
   quality: Quality;
@@ -45,6 +53,7 @@ interface GameState {
   prompt: string | null;
   dialogue: Dialogue | null;
   waypoint: string | null;
+  routeTarget: RouteTarget | null;
   inside: InteriorId | null;
   fade: boolean;
   toast: string | null;
@@ -113,6 +122,7 @@ export const useGame = create<GameState>((set, get) => ({
   prompt: null,
   dialogue: null,
   waypoint: null,
+  routeTarget: null,
   inside: null,
   fade: false,
   toast: null,

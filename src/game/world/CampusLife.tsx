@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { CylinderCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
-import { buildingByName, landmarkById } from "@/data/landmarks";
+import { buildingByName, CEMETERY_SITE_POSITION, landmarkById } from "@/data/landmarks";
 import { GREENS, ROADS, WATER, inCampus } from "@/lib/campus";
 import { GeoBuilder } from "@/lib/geoBuilder";
 import { P2, closestOnSegment, distToPolyline } from "@/lib/geo";
@@ -14,10 +14,8 @@ import { paintMaterial } from "./materials";
  * Statues, the open-air stage site, the old cemetery and everyday campus clutter (tea stall,
  * scooters, notice boards, cycle rickshaws, the cricket square).
  *
- * Appearance follows the photographs in references/campus-roads-and-vegetation. POSITIONS ARE
- * APPROXIMATE: no map gives them, so each is placed from the order of the 2013 photo walk and
- * from the institute's own descriptions ("statue in front of the ladies' hostel", "graveyard
- * adjacent to Pandya Hall and the Guest House").
+ * Appearance follows the photographs in references/campus-roads-and-vegetation. Most positions
+ * are approximate; the cemetery uses the coordinates supplied for its campus location.
  */
 
 const BRONZE = "#9c5b3d";
@@ -103,29 +101,54 @@ function build() {
     keep(x, z, 5, 1.2);
     boards.push({ x: x + Math.sin(rot) * 1.22, y: 0.36, z: z + Math.cos(rot) * 1.22, rot, w: 1.5, h: 0.42, text: "SISTER NIVEDITA", sub: "Margaret Elizabeth Noble · 1867–1911", bg: "#2a2c2b" });
   }
-  // Rabindranath Tagore: beside water near the First Gate (the lake is behind him in the photo)
-  const pond = WATER.filter((w) => w.campus).sort((a, b) => Math.hypot(a.center[0] - 145, a.center[1] + 215) - Math.hypot(b.center[0] - 145, b.center[1] + 215))[0];
+  // Place Tagore at the landward point shown on the middle of the nearby shore in the screenshot.
+  const tagore = landmarkById("tagore-statue");
+  const target = tagore?.position ?? ([164.3, -98.5] as P2);
+  const pond = WATER.filter((w) => w.campus).sort((a, b) => Math.hypot(a.center[0] - target[0], a.center[1] - target[1]) - Math.hypot(b.center[0] - target[0], b.center[1] - target[1]))[0];
   if (pond) {
-    let best: P2 = pond.center,
+    let best: P2 | null = null,
       bd = Infinity;
     for (let a = 0; a < 40; a++) {
       const ang = (a / 40) * Math.PI * 2;
       for (let rad = 8; rad < 60; rad += 2) {
         const p: P2 = [pond.center[0] + Math.cos(ang) * rad, pond.center[1] + Math.sin(ang) * rad];
         const d = distToPolyline(p[0], p[1], pond.pts, true);
-        if (!blocked(p[0], p[1], { building: 4, road: 2.5, water: 2.5 }) && d > 3 && d < 7 && d + Math.hypot(p[0] - 150, p[1] + 190) * 0.05 < bd) {
-          bd = d + Math.hypot(p[0] - 150, p[1] + 190) * 0.05;
+        const targetDistance = Math.hypot(p[0] - target[0], p[1] - target[1]);
+        if (!blocked(p[0], p[1], { building: 4, road: 2.5, water: 2.5 }) && d > 3 && d < 7 && targetDistance + d * 0.05 < bd) {
+          bd = targetDistance + d * 0.05;
           best = p;
         }
       }
     }
-    const [x, z] = best;
+    const [x, z] = best ?? freeSpot(target[0], target[1], 5);
     const rot = Math.atan2(x - pond.center[0], z - pond.center[1]); // faces away from the water
+    P("#b9b4a6").box(x, 0.03, z, 7.5, 0.06, 6, rot);
     P("#8d8f8c").box(x, 0.3, z, 3, 0.6, 3, rot);
     P("#7c7e7b").box(x, 0.72, z, 1.7, 0.24, 1.7, rot);
     figure(P(BRONZE), x, 0.84, z, rot, "robe");
     keep(x, z, 6, 1.4);
     boards.push({ x: x + Math.sin(rot) * 1.52, y: 0.32, z: z + Math.cos(rot) * 1.52, rot, w: 1.7, h: 0.4, text: "RABINDRANATH TAGORE", sub: "1861–1941", bg: "#2a2c2b" });
+  }
+  // The gymnasium shares Slater Hall; mark its entrance instead of inventing a second building.
+  const slater = ENTRANCES.get("Slater Hall");
+  if (slater) {
+    const rot = Math.atan2(slater.normal[0], slater.normal[1]);
+    const sx = slater.pos[0] + slater.normal[0] * 2.4;
+    const sz = slater.pos[1] + slater.normal[1] * 2.4;
+    for (const side of [-1, 1]) {
+      P("#8f3128").box(sx + Math.cos(rot) * side * 1.45, 1.35, sz - Math.sin(rot) * side * 1.45, 0.12, 2.7, 0.12, rot);
+    }
+    boards.push({
+      x: sx,
+      y: 2.3,
+      z: sz,
+      rot,
+      w: 3.2,
+      h: 0.55,
+      text: "SLATER HALL",
+      sub: "GYMNASIUM ENTRANCE",
+      bg: "#8f3128",
+    });
   }
   // Swami Vivekananda: tall tapered red pedestal, between the Guest House and the Clock Tower
   {
@@ -160,9 +183,9 @@ function build() {
     }
   }
 
-  // ── mid-nineteenth-century cemetery beside Pandya Hall and the Guest House ──
+  // ── mid-nineteenth-century cemetery at the user-provided coordinates ──
   {
-    const [x, z] = freeSpot(128, -140, 9);
+    const [x, z] = CEMETERY_SITE_POSITION;
     const W = 22,
       D = 15;
     keep(x, z, 15);
@@ -192,8 +215,53 @@ function build() {
         slab.box(x + gx, 1.0, z + gz - len / 2 + 0.2, 0.7, 0.6, 0.16, rot);
       }
     });
-    boards.push({ x: x + W / 2 + 0.2, y: 1.5, z: z + D * 0.42, rot: Math.PI / 2, w: 2.4, h: 0.7, text: "CEMETERY", sub: "graves from 1852 and earlier · position approximate", bg: "#1d3b2a" });
+    boards.push({ x: x + W / 2 + 0.2, y: 1.5, z: z + D * 0.42, rot: Math.PI / 2, w: 2.4, h: 0.7, text: "CEMETERY", sub: "site coordinates supplied · model approximate", bg: "#1d3b2a" });
     P("#23272b").box(x + W / 2 + 0.2, 0.75, z + D * 0.42, 0.08, 1.5, 0.08);
+  }
+
+  // ── Study Park: shaded desks and a paved reading court inside the mapped recreation ground ──
+  const studyPark = GREENS.find((g) => g.id === 517922494);
+  if (studyPark) {
+    const [x, z] = studyPark.center;
+    const rot = 0.18;
+    const c = Math.cos(rot),
+      s = Math.sin(rot);
+    const at = (a: number, o: number): P2 => [x + c * a + s * o, z - s * a + c * o];
+    keep(x, z, 16);
+    P("#b9b4a6").box(x, 0.04, z, 18, 0.08, 12, rot);
+    const timber = P("#765638"),
+      shade = P("#75664b");
+    for (const a of [-5, 5]) {
+      for (const o of [-2.7, 2.7]) {
+        const [px, pz] = at(a, o);
+        timber.box(px, 1.45, pz, 0.2, 2.9, 0.2, rot);
+      }
+    }
+    for (const y of [2.85, 3.05]) timber.box(x, y, z, 10.4, 0.14, 5.8, rot);
+    for (let i = -4; i <= 4; i++) {
+      const [px, pz] = at(i * 1.15, 0);
+      shade.box(px, 3.16, pz, 0.08, 0.08, 5.7, rot);
+    }
+    for (const a of [-3, 3]) {
+      const [tx, tz] = at(a, 0);
+      timber.box(tx, 0.95, tz, 2.3, 0.12, 0.9, rot);
+      for (const o of [-0.32, 0.32]) {
+        const [bx, bz] = at(a, o);
+        timber.box(bx, 0.48, bz, 0.1, 0.9, 0.1, rot);
+      }
+      const [sx, sz] = at(a, 1.35);
+      timber.box(sx, 0.52, sz, 2.5, 0.12, 0.34, rot);
+      for (const o of [-0.85, 0.85]) {
+        const [bx, bz] = at(a + o, 1.35);
+        timber.box(bx, 0.25, bz, 0.1, 0.5, 0.1, rot);
+      }
+    }
+    const [bx, bz] = at(0, 7.6);
+    for (const a of [-1.1, 1.1]) {
+      const [px, pz] = at(a, 7.6);
+      timber.box(px, 0.8, pz, 0.12, 1.6, 0.12, rot);
+    }
+    boards.push({ x: bx, y: 1.25, z: bz, rot, w: 2.5, h: 0.7, text: "STUDY PARK", sub: "quiet reading · shaded seating", bg: "#24533e" });
   }
 
   // ── cricket square in the middle of the Oval ──

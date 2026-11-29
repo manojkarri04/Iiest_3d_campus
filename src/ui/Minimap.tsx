@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { LANDMARKS, landmarkById } from "@/data/landmarks";
+import { findCampusRoute } from "@/lib/directions";
+import type { P2 } from "@/lib/geo";
 import { runtime } from "@/state/runtime";
 import { useGame } from "@/state/useGame";
 import { MAP, staticMap, toMap } from "./mapCanvas";
@@ -18,12 +20,25 @@ export function Minimap() {
     const map = staticMap();
     let raf = 0;
     let last = 0;
+    let routeId: string | null = null;
+    let routeUpdatedAt = 0;
+    let routePoints: P2[] = [];
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       if (now - last < 50) return;
       last = now;
       const s = useGame.getState();
       const p = runtime.player;
+      if (s.routeTarget) {
+        if (routeId !== s.routeTarget.id || now - routeUpdatedAt > 700) {
+          routeId = s.routeTarget.id;
+          routeUpdatedAt = now;
+          routePoints = findCampusRoute([p.x, p.z], s.routeTarget.position)?.points ?? [];
+        }
+      } else {
+        routeId = null;
+        routePoints = [];
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, SIZE, SIZE);
       ctx.save();
@@ -38,6 +53,22 @@ export function Minimap() {
         const src = RANGE * MAP.scale;
         ctx.drawImage(map, mx - src, my - src, src * 2, src * 2, 0, 0, SIZE, SIZE);
         const rel = (x: number, z: number) => [SIZE / 2 + (x - p.x) * k, SIZE / 2 + (z - p.z) * k] as const;
+        if (routePoints.length > 1) {
+          ctx.beginPath();
+          routePoints.slice(1).forEach((point, index) => {
+            const [x, y] = rel(point[0], point[1]);
+            if (index === 0) ctx.moveTo(SIZE / 2, SIZE / 2);
+            ctx.lineTo(x, y);
+          });
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = "rgba(8, 24, 45, 0.9)";
+          ctx.lineWidth = 6;
+          ctx.stroke();
+          ctx.strokeStyle = "#3b82f6";
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+        }
         // students
         ctx.fillStyle = "rgba(255,255,255,0.7)";
         for (const n of runtime.npcs) {
@@ -47,9 +78,10 @@ export function Minimap() {
         }
         // landmarks (clamped to the rim when out of range)
         for (const lm of LANDMARKS) {
-          const isWp = s.waypoint === lm.id;
+          const isWp = s.waypoint === lm.id || s.routeTarget?.id === `landmark:${lm.id}`;
           if (!s.discovered[lm.id] && !isWp) continue;
-          let [x, y] = rel(lm.position[0], lm.position[1]);
+          const targetPosition = s.routeTarget?.id === `landmark:${lm.id}` ? s.routeTarget.position : lm.position;
+          let [x, y] = rel(targetPosition[0], targetPosition[1]);
           const dx = x - SIZE / 2,
             dy = y - SIZE / 2;
           const d = Math.hypot(dx, dy);
@@ -61,7 +93,25 @@ export function Minimap() {
           }
           ctx.beginPath();
           ctx.arc(x, y, isWp ? 5 : 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = isWp ? "#ffd166" : "#f4efe1";
+          ctx.fillStyle = isWp ? "#22c55e" : "#f4efe1";
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = "#1a1510";
+          ctx.stroke();
+        }
+        if (s.routeTarget && !s.routeTarget.id.startsWith("landmark:")) {
+          let [x, y] = rel(s.routeTarget.position[0], s.routeTarget.position[1]);
+          const dx = x - SIZE / 2;
+          const dy = y - SIZE / 2;
+          const d = Math.hypot(dx, dy);
+          const rim = SIZE / 2 - 9;
+          if (d > rim) {
+            x = SIZE / 2 + (dx / d) * rim;
+            y = SIZE / 2 + (dy / d) * rim;
+          }
+          ctx.beginPath();
+          ctx.arc(x, y, 5, 0, Math.PI * 2);
+          ctx.fillStyle = "#22c55e";
           ctx.fill();
           ctx.lineWidth = 1.2;
           ctx.strokeStyle = "#1a1510";
@@ -94,7 +144,8 @@ export function Minimap() {
   }, []);
 
   const waypoint = useGame((s) => s.waypoint);
-  const wp = waypoint ? landmarkById(waypoint) : null;
+  const routeTarget = useGame((s) => s.routeTarget);
+  const wp = routeTarget ?? (waypoint ? landmarkById(waypoint) : null);
   return (
     <div className="pointer-events-none absolute left-5 top-5 select-none">
       <div className="relative rounded-full border border-white/25 bg-black/40 p-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)] backdrop-blur-sm">

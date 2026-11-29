@@ -7,7 +7,7 @@
 - Asphalt roads about 5 m wide with red-earth verges and **clipped hedges**.
 - Avenue trees whose trunks are **lime-washed white with red bands** – on almost every road photo.
 - Mixed canopy of mango, rain tree and neem with **royal/coconut palms**; white lamp standards.
-- Statues (Tagore, Vivekananda, Sister Nivedita, Visvesvaraya), the Badal Sarkar open-air stage and the 19th-century cemetery exist but are **not yet modelled**.
+- Tagore, Vivekananda and Sister Nivedita statues, the Badal Sarkar open-air stage and the 19th-century cemetery are modelled in `src/game/world/CampusLife.tsx`. The Tagore statue and cemetery use user-provided map coordinates; the Tagore model is placed on nearby free lakeshore ground, while other placements remain approximate where no mapped point is available. The Visvesvaraya statue is still not modelled.
 
 ## Not verified / known differences
 Tree positions are procedural (OSM has no tree data); only the general character is matched. Road widths come from OSM highway classes, not measurement.
