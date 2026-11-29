@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "build:data": "powershell -Command \"& 'C:\\Program Files\\Python311\\python.exe' scripts/build_from_geojson.py\""
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

@@ -109,9 +109,6 @@ export const BUILDING_META: BuildingMeta[] = [
   // ── Services ──────────────────────────────────────────────────────────────
   { osmId: 517920595, name: "Institute Hospital", style: "whitewash", levels: 2, verification: "osm" },
   { osmId: 517920542, name: "University Guest House", style: "guest", levels: 2, verification: "osm" },
-  // ── Not in OSM: placed from Google Maps pins with placeholder footprints ──
-  { name: "1000-Seater Boys' Hostel", style: "bighostel", levels: 8, verification: "approx", approxRect: [462, 116, 70, 16, 12],
-    note: "No OSM footprint. Placeholder slab at the Google Maps pin; real building shape differs." },
 ];
 
 export interface Building extends Omit<Footprint, "name"> {
