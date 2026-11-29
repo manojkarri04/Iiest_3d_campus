@@ -11,6 +11,9 @@ import { ENTRANCES } from "@/lib/placement";
 import { Terrain } from "./world/Terrain";
 import { Buildings, ContextBuildings } from "./world/Buildings";
 import { ClockTower } from "./world/ClockTower";
+import { ScienceTechBuilding } from "./world/buildings/ScienceTechBuilding";
+import { RamanujanLibrary } from "./world/buildings/RamanujanLibrary";
+import { MainAcademicBuilding } from "./world/buildings/MainAcademicBuilding";
 import { Boundary } from "./world/Boundary";
 import { Vegetation } from "./world/Vegetation";
 import { Props } from "./world/Props";
@@ -46,6 +49,9 @@ const STAGES: { label: string; node: ReactNode }[] = [
   { label: "Laying out terrain, roads and lakes…", node: <Terrain /> },
   { label: "Raising campus buildings…", node: <Buildings /> },
   { label: "Winding the Clock Tower…", node: <ClockTower /> },
+  { label: "Assembling Science & Technology Building…", node: <ScienceTechBuilding /> },
+  { label: "Stocking Ramanujan Central Library…", node: <RamanujanLibrary /> },
+  { label: "Opening Main Academic Building…", node: <MainAcademicBuilding /> },
   { label: "Building the boundary wall and gates…", node: <Boundary /> },
   { label: "Adding the Second Gate, Netaji Bhavan and pavilions…", node: <Extras /> },
   { label: "Setting up statues, tea stalls and rickshaws…", node: <CampusLife /> },

@@ -61,7 +61,7 @@ const GM = "Google Maps place pin";
 
 export const BUILDING_META: BuildingMeta[] = [
   // ── Academic core ─────────────────────────────────────────────────────────
-  { osmId: 517920591, name: "Main Academic Building", style: "main", levels: 4, verification: "gmaps",
+  { osmId: 517920591, name: "Main Academic Building", style: "main", levels: 4, verification: "gmaps", custom: true,
     note: "OSM footprint (unnamed). Identified from Google Maps pins for the institute, CSE, EE, ETC, Metallurgy and the Institute Canteen, which all fall inside this footprint." },
   { osmId: 517920590, name: "Academic Block (West)", style: "main", levels: 3, verification: "approx",
     note: "OSM footprint (unnamed university building). Name is a placeholder." },
@@ -69,9 +69,9 @@ export const BUILDING_META: BuildingMeta[] = [
     note: "OSM footprint; Google Maps pins for Dept. of Information Technology and School of Management Sciences." },
   { osmId: 517920593, name: "Civil, Aerospace & Mechanical Block", style: "finblock", levels: 4, verification: "gmaps",
     note: "OSM footprint; Google Maps pins for Civil, Aerospace & Applied Mechanics and Mechanical Engineering." },
-  { osmId: 517920585, name: "Science & Technology Building", style: "modern", levels: 8, verification: "osm",
+  { osmId: 517920585, name: "Science and Technology Building", style: "modern", levels: 8, verification: "osm", custom: true,
     note: "Eight storeys per the institute's campus page. OSM name 'UCO Bank and SnT building'. Also houses Architecture, Earth Sciences and Mechatronics per Google Maps." },
-  { osmId: 517920577, name: "Ramanujan Central Library", style: "library", levels: 3, verification: "osm" },
+  { osmId: 517920577, name: "Ramanujan Central Library", style: "library", levels: 3, verification: "osm", custom: true },
   { osmId: 517920589, name: "Workshop Complex", style: "workshop", levels: 1, verification: "osm" },
   { osmId: 517920588, name: "ITI College", style: "institutional", levels: 2, verification: "osm" },
   { osmId: 517920587, name: "BE College Model School", style: "institutional", levels: 2, verification: "osm" },
@@ -227,7 +227,7 @@ export const LANDMARKS: Landmark[] = [
     history: "—", discoverRadius: 35,
   },
   {
-    id: "snt", name: "Science & Technology Building", category: "academic", position: at("Science & Technology Building"), verification: "osm",
+    id: "snt", name: "Science and Technology Building", category: "academic", position: at("Science and Technology Building"), verification: "osm",
     sources: [OSM + " way 517920585", GM + " 'S&T Building, IIEST Shibpur'"],
     purpose: "Houses administrative offices, the UCO Bank branch, and the Architecture, Earth Sciences and Mechatronics units.",
     history: "Eight storeys and about 14,400 m². A red ribbed dome sits over the main entrance, with a terracotta stair tower at one end.", note: "Rebuilt from the institute's campus-page photographs; see references/science-technology-building.", discoverRadius: 55,
@@ -308,6 +308,20 @@ export const LANDMARKS: Landmark[] = [
   {
     id: "pool", name: "Swimming Pool & Sports Centre", category: "facility", position: [-266, 161], verification: "osm",
     sources: [OSM + " ways 517920635, 517920637"], purpose: "Swimming pool and sports complex on the south-western side.", history: "—", discoverRadius: 35,
+  },
+  {
+    id: "spm-hall", name: "SPM Hall (1000 Seater)", category: "hostel", position: at("SPM Hall (1000 seater)"), verification: "gmaps",
+    sources: ["IIEST Shibpur Campus Map", "Satellite Survey"],
+    purpose: "15-storey mega hostel complex housing 1000 students, equipped with modern residential amenities.",
+    history: "Named in honor of Dr. Syama Prasad Mookerjee. It is the tallest residential building on the IIEST Shibpur campus.",
+    discoverRadius: 50,
+  },
+  {
+    id: "spm-mess", name: "1000 Seater Mess", category: "facility", position: at("1000 Seater Mess"), verification: "gmaps",
+    sources: ["IIEST Shibpur Campus Map", "Satellite Survey"],
+    purpose: "Dedicated multi-level dining hall and kitchen facility serving the residents of SPM Hall.",
+    history: "Adjoins the SPM Hall (1000 Seater) complex on the eastern perimeter.",
+    discoverRadius: 35,
   },
 ];
 

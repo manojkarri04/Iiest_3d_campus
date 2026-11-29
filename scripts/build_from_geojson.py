@@ -35,8 +35,19 @@ for f in buildings_data["features"]:
     if len(coords) > 1 and coords[0] == coords[-1]:
         coords = coords[:-1]
     pts = [project(pt[0], pt[1]) for pt in coords]
+    
+    # Parse id cleanly: if it's "way/517920591" or string "517920591", convert to integer 517920591
+    raw_id = p.get("id") or p.get("osm_id") or 99000
+    if isinstance(raw_id, str):
+        if raw_id.startswith("way/"):
+            raw_id = raw_id.replace("way/", "")
+        try:
+            raw_id = int(raw_id)
+        except ValueError:
+            pass
+
     buildings_out.append({
-        "id": p.get("id") or p.get("osm_id") or 99000,
+        "id": raw_id,
         "name": p.get("name"),
         "kind": p.get("category", "building"),
         "style": p.get("style", "institutional"),

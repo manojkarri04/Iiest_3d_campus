@@ -221,6 +221,14 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
   const style = b.meta.style;
   const H = b.height;
   const pts = b.pts;
+  const isSPM = b.name.toLowerCase().includes("spm") || b.name.includes("1000");
+  const innerCourtyard: P2[] | null = isSPM
+    ? pts.map((p) => [
+        b.center[0] + (p[0] - b.center[0]) * 0.46,
+        b.center[1] + (p[1] - b.center[1]) * 0.46,
+      ])
+    : null;
+
   if (!B.facades.has(style)) B.facades.set(style, new GeoBuilder());
   {
     // every building weathers a little differently: nudge brightness and warmth per building
@@ -229,9 +237,20 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
       warm = (rand() - 0.5) * 0.05;
     fb.tint(v + warm, v, v - warm);
     facadeWalls(fb, pts, H, b.meta.levels, BAY[style], rand);
+
+    // If hollow quadrangle (SPM Hall): build inner facade walls overlooking the courtyard!
+    if (innerCourtyard) {
+      facadeWalls(fb, innerCourtyard, H, b.meta.levels, BAY[style], rand);
+    }
   }
   addDetails(B, b, rand);
-  B.roof.poly(pts, H, 5);
+
+  // Roof: if courtyard exists, cut the inner hole using earcut holes triangulation!
+  if (innerCourtyard) {
+    B.roof.poly(pts, H, 5, [innerCourtyard]);
+  } else {
+    B.roof.poly(pts, H, 5);
+  }
   // parapet
   const isGothic = style === "gothic" || style === "gothicpink";
   const heritage = isGothic || style === "workshop" || style === "slater";
@@ -683,8 +702,7 @@ export function Buildings() {
       {built.paint.map((p) => (
         <mesh key={p.color} geometry={p.geo} material={paintMaterial(p.color)} castShadow receiveShadow />
       ))}
-      <LibrarySign />
-      <MainSign />
+      {/* LibrarySign and MainSign are rendered in their dedicated building components */}
       <mesh geometry={built.dark} material={M.dark} />
       <mesh geometry={built.ao} material={aoMat} renderOrder={2} />
       {BUILDINGS.filter((b) => !b.meta.custom).map((b) => (
