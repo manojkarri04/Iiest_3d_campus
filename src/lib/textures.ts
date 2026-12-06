@@ -65,6 +65,26 @@ export function noiseTexture(key: string, base: string, amount: number, size = 2
   });
 }
 
+export function brickTexture() {
+  return memo("guestHouseBrick", () => {
+    const size = 512;
+    const [c, ctx] = canvas(size, size);
+    const colors = ["#b98e7e", "#c9ac9d", "#a77969", "#d4b8a7"];
+    const random = rng(1985);
+    ctx.fillStyle = "#e0d9ce";
+    ctx.fillRect(0, 0, size, size);
+    for (let row = 0; row < size / 8; row++) {
+      const y = row * 8;
+      const offset = row % 2 ? 8 : 0;
+      for (let x = -16 + offset; x < size; x += 16) {
+        ctx.fillStyle = colors[Math.floor(random() * colors.length)];
+        ctx.fillRect(x + 1, y + 1, 14, 6);
+      }
+    }
+    return finish(c, false);
+  });
+}
+
 export { facadeTextures } from "./facades";
 
 /** Text on a board (signs, name plates, gate lettering). */

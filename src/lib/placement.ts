@@ -1,5 +1,5 @@
 /** Derived placement data: building entrances, landmark arrival points, blocked-area tests. */
-import { BUILDINGS, Building, LANDMARKS } from "@/data/landmarks";
+import { BUILDINGS, Building, LANDMARKS, NETAJI_BHAVAN_ROTATION } from "@/data/landmarks";
 import { BOUNDARY, CAMPUS_ROADS, inCampus, inWater } from "./campus";
 import { P2, closestOnSegment, distToPolyline, pointInPoly } from "./geo";
 
@@ -28,9 +28,25 @@ export { nearestRoadPoint };
 
 /** Entrances known from photographs: the door faces this point rather than the nearest road. */
 const FACES: Record<string, P2> = {
-  // 'Main Building viewed from Parade Ground' (official campus page)
-  "Main Academic Building": [183, 84],
+  // The guest house's long driveway-facing facade, shown in the user-provided photographs.
+  "University Guest House": [120, -65],
 };
+const mainBuilding = BUILDINGS.find((building) => building.name === "Main Academic Building");
+if (mainBuilding) FACES["Main Academic Building"] = [mainBuilding.center[0], mainBuilding.center[1] - 100];
+const gymnasium = BUILDINGS.find((building) => building.name === "Gymnasium");
+// Keep the gate and sign on the east facade.
+if (gymnasium) FACES.Gymnasium = [gymnasium.center[0] + 20, gymnasium.center[1]];
+const boysHostel = BUILDINGS.find((building) => building.name === "1000-Seater Boys' Hostel");
+// Put the hostel gate on its west-facing facade.
+if (boysHostel) FACES["1000-Seater Boys' Hostel"] = [boysHostel.center[0] - 30, boysHostel.center[1]];
+const library = BUILDINGS.find((building) => building.name === "Ramanujan Central Library");
+// Place the library entrance on the west-facing wall.
+if (library) FACES["Ramanujan Central Library"] = [library.center[0] - 30, library.center[1]];
+const instituteHall = BUILDINGS.find((building) => building.name === "Institute Hall");
+if (instituteHall) FACES["Institute Hall"] = [instituteHall.center[0] + 10, instituteHall.center[1]];
+const williamsHall = BUILDINGS.find((building) => building.name === "Lt. Williams Hall");
+// South is positive world Z; the entrance was moved here at the user's request.
+if (williamsHall) FACES["Lt. Williams Hall"] = [williamsHall.center[0], williamsHall.center[1] + 100];
 
 function computeEntrance(b: Building): Entrance {
   const face = FACES[b.name];
@@ -66,8 +82,8 @@ export const ENTRANCES = new Map<string, Entrance>(BUILDINGS.map((b) => [b.name,
 
 /** Keep-out circles for structures that have no footprint polygon (src/game/world/Extras.tsx). */
 const KEEP_OUT: [string, number][] = [
-  ["netaji-bhavan", 12],
-  ["amenities-centre", 15],
+  ["netaji-bhavan", 22],
+  ["amenities-centre", 22],
   ["oval-pavilion", 13],
 ];
 
@@ -92,6 +108,16 @@ export function blocked(x: number, z: number, opts: { building?: number; road?: 
     for (const r of CAMPUS_ROADS) if (distToPolyline(x, z, r.pts) - r.width / 2 < road) return true;
   }
   return false;
+}
+
+const netajiBhavan = LANDMARKS.find((lm) => lm.id === "netaji-bhavan");
+if (netajiBhavan && !netajiBhavan.arrival) {
+  const [localX, localZ] = [-25, -0.5];
+  const c = Math.cos(NETAJI_BHAVAN_ROTATION);
+  const s = Math.sin(NETAJI_BHAVAN_ROTATION);
+  const x = netajiBhavan.position[0] + localX * c + localZ * s;
+  const z = netajiBhavan.position[1] - localX * s + localZ * c;
+  netajiBhavan.arrival = [x, z];
 }
 
 // Fill in fast-travel arrival points: in front of the entrance for buildings, else the nearest road.

@@ -1,20 +1,18 @@
-# Slater Hall And Gymnasium
+# Gymnasium
 
 **Reconstruction confidence:** medium-high  
-**Implementation:** Buildings.tsx (style `slater`)
+**Implementation:** `src/data/landmarks.ts` (approximate footprint), `src/game/world/Buildings.tsx` (style `gymnasium`)
 
 ## Verified from the photographs
-- Single tall storey; **cream walls with bold red buttresses**, red battlements and pinnacles, pointed-arch doors and windows.
-- The page's 'Gymnasium Entrance' photo shows this building, so Slater Hall remains the 3D representation of the gymnasium; the earlier placeholder gymnasium box was removed.
+- The institute describes the gymnasium as a century-old heritage athletic club building, renovated by GAABESU and inaugurated in August 2014.
+- The supplied and official entrance photographs show pale yellow walls, red-pink pilasters and battlements, pointed arches, shuttered windows, a prominent central doorway and vertical GYM lettering.
 
 ## Not verified / known differences
-The map destination uses user-provided coordinates (22.555655, 88.303392), distinct from the Slater Hall 3D representation supported by the entrance photo. The 'Neem Lake with Slater Hall on the far bank' photo shows a long red two-storey building that does not obviously match either.
+The footprint dimensions and orientation are approximated from photographs; the institute page does not provide a surveyed plan. Slater Hall is a separate mapped building and is not used as the gymnasium model.
 
-## Reference photographs
-Official institute photos, viewed in the browser at their published size (about 400 × 250 px). They are **linked, not copied**: the institute holds the copyright.
+## Reference photograph
+The official institute photo is **linked, not copied**: the institute holds the copyright.
 
 Source page: https://oldwww.iiests.ac.in/index.php/institute/iiest-institute/campus
 
-- https://oldwww.iiests.ac.in/images/campuspic/slaterhallfromoutside.jpg
 - https://oldwww.iiests.ac.in/images/campuspic/gymnasiumentrance.jpg
-- https://oldwww.iiests.ac.in/images/campuspic/neemlakewithslaterhallonfarbank.jpg
