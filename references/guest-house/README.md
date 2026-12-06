@@ -1,13 +1,14 @@
 # Guest House
 
 **Reconstruction confidence:** medium  
-**Implementation:** Facade style 'institutional'
+**Implementation:** OSM footprint in `src/data/landmarks.ts`; guest facade and entrance details in `src/game/world/Buildings.tsx`
 
 ## Verified from the photographs
-- Two storeys, cream with **terracotta-orange** bands, sills and canopy edges; steel-framed strip windows.
+- The user-provided current photographs show a two-storey pale green and off-white building, a central patterned brick panel, broad green entrance canopy, barred windows and a rooftop "GUEST HOUSE" sign.
+- Earlier 2013 photographs linked below show the same massing with cream walls and terracotta trim; current paint and facade treatment follow the user-provided images.
 
 ## Not verified / known differences
-Massing follows OSM footprint only.
+The footprint follows OpenStreetMap. The exact window and brick-panel layout is reconstructed from photographs rather than a surveyed elevation.
 
 ## Reference photographs (Wikimedia Commons, freely licensed)
 | File | Author | Licence | Source |

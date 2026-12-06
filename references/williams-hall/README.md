@@ -1,14 +1,15 @@
 # Williams Hall
 
-**Reconstruction confidence:** medium  
+**Reconstruction confidence:** medium (facade); low (storey count and rear core)
 **Implementation:** Facade style 'williams'
 
-## Verified from the photographs
-- Four storeys (a fifth under construction in 2013). **White** walls with vertical fins, **pink and green colour blocks**, blue plinth line.
-- Green entrance canopy lettered 'LT WILLIAMS HALL OF RESIDENCE'.
+## Photo-informed details
+- The user-provided front and rear views show pale weathered walls, repeated dark recessed windows, a broad olive-green entrance fascia with lettering and columns, and a projecting rear stair/service core with landings.
+- The model uses an eight-storey massing estimate from those views. The footprint remains the OSM outline; no surveyed storey count or rear-core dimensions were provided.
+- The entrance is on the south side, as requested. Its lettering, wider glazed doorway, muted facade bands, and rear landings are modelled as approximations.
 
 ## Not verified / known differences
-Colour blocks are suggested in the texture only; the green stair tower is not modelled.
+Weathering, window spacing, the exact floor count, and the dimensions and layout of the rear stair core remain approximate. The user-provided images are not included in this repository.
 
 ## Reference photographs (Wikimedia Commons, freely licensed)
 | File | Author | Licence | Source |

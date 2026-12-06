@@ -20,7 +20,7 @@ export type WindowKind =
   | "grille" // grilled window set back behind a balcony (Hostels 14–16)
   | "fins" // slot windows between vertical fins with louvre panels
   | "strip" // horizontal grilled strip windows (Guest House)
-  | "williams" // white wall, recessed windows, pink and green colour blocks
+  | "williams" // weathered pale concrete with recessed windows and muted olive bands
   | "rect";
 
 export interface FacadeSpec {
@@ -35,18 +35,23 @@ export interface FacadeSpec {
   /** 0 (freshly painted) … 1 (decades of monsoon) */
   stain?: number;
   shutter?: string;
+  aircon?: boolean;
 }
 
 export const FACADES: Record<string, FacadeSpec> = {
-  // Main Academic Building: warm cream-yellow render, red-brown window joinery, ochre sill courses
-  main: { wall: "#ecdcaa", trim: "#7b4631", band: "#d9c084", glass: "#27313a", window: "plain", stain: 0.45 },
+  // Main Academic Building: warm yellow render, terracotta window joinery and floor bands
+  main: { wall: "#ede1ad", trim: "#9f503b", band: "#b26850", glass: "#27313a", window: "plain", stain: 0.4, aircon: true },
   // academic blocks beside it: cream with terracotta-orange fins and panels
   finblock: { wall: "#f1e3b6", trim: "#d2622b", accent: "#e07a3a", band: "#d2622b", glass: "#2a333a", window: "fins", stain: 0.35 },
-  // S&T Building: cream slab lines, orange spandrels, ribbon glazing
-  modern: { wall: "#f3e6c2", trim: "#ee7f2c", accent: "#f2842e", band: null, glass: "#31505f", window: "ribbon", stain: 0.3 },
+  // IT & Management Sciences block: matching yellow render, red-brown bands and window AC units
+  itmanagement: { wall: "#eee2b1", trim: "#a5533e", band: "#b76a52", glass: "#283238", window: "plain", stain: 0.38, aircon: true },
+  // S&T Building: grey concrete bands, ribbon glazing and window-mounted AC units
+  modern: { wall: "#d1d3d1", trim: "#7f8988", accent: "#bfc3c1", band: "#9fa6a5", glass: "#34434a", window: "ribbon", stain: 0.3, aircon: true },
   library: { wall: "#f1ede4", trim: "#6b3a52", band: "#e2ddd0", glass: "#2a3a44", window: "rect", stain: 0.3 },
   workshop: { wall: "#ecebe2", trim: "#d8d5c8", band: "#dcd9cc", glass: "#35352f", window: "pointed", stain: 0.7 },
   slater: { wall: "#ead9a4", trim: "#a5342c", glass: "#2f2c28", window: "pointed", stain: 0.5 },
+  gymnasium: { wall: "#e9dda5", trim: "#b95f66", glass: "#342a27", window: "pointed", stain: 0.65 },
+  institutehall: { wall: "#e9dda0", trim: "#a84d38", accent: "#c76140", band: null, glass: "#293238", window: "plain", stain: 0.55 },
   // Bishop's College quadrangle: weathered buff lime-wash, terracotta mouldings, brown shutters
   gothic: { wall: "#dccb90", trim: "#b8683c", accent: "#e9d9a6", band: "#b8683c", glass: "#262a2c", window: "shutter", shutter: "#734a32", stain: 1 },
   // the pink range next to Madhusudan Bhavan, with green shutters
@@ -63,12 +68,13 @@ export const FACADES: Record<string, FacadeSpec> = {
   hostel14: { wall: "#d6e2e6", trim: "#f08a3c", band: null, glass: "#283640", window: "grille", stain: 0.4 },
   // Hostel 15: yellow with pink
   hostel15: { wall: "#f1c843", trim: "#d86a9a", band: null, glass: "#283640", window: "grille", stain: 0.35 },
-  // new multi-storey hostel: cream with brown-red bands
-  bighostel: { wall: "#eadcc4", trim: "#8a4a3c", band: null, glass: "#2a3640", window: "grille", stain: 0.25 },
-  williams: { wall: "#f1f5ee", trim: "#cf4f74", accent: "#63c08a", band: null, glass: "#2a3338", window: "williams", stain: 0.2 },
+  // 1000-seater hostel: pale facade, red framing and blue glazing
+  bighostel: { wall: "#f0ece5", trim: "#9b493e", accent: "#a84d40", band: null, glass: "#294f76", window: "rect", stain: 0.2 },
+  williams: { wall: "#e3e4d8", trim: "#969a75", accent: "#b9bba8", band: null, glass: "#30383a", window: "williams", stain: 0.48 },
   whitewash: { wall: "#f2f0e6", trim: "#dcd8ca", glass: "#2a3034", window: "arch", stain: 0.6 },
-  // Guest House: peach with terracotta-orange bands, grilled strip windows
-  guest: { wall: "#f3d7b6", trim: "#d9773f", glass: "#3a464c", window: "strip", stain: 0.25 },
+  // Guest House: pale green walls and trim with deep grilled windows
+  guest: { wall: "#e8eadc", trim: "#809777", glass: "#35413e", window: "strip", stain: 0.35 },
+  annex: { wall: "#eee9de", trim: "#d8d4ca", band: null, glass: "#244b78", window: "rect", stain: 0.2 },
   institutional: { wall: "#f0e2c6", trim: "#c96f44", glass: "#333f46", window: "plain", stain: 0.5 },
   industrial: { wall: "#8a4633", trim: "#d9d2c2", glass: "#3a4a52", window: "rect", stain: 0.6 },
   tower: { wall: "#f3ead6", trim: "#b5403a", glass: "#1f2a30", window: "arch", stain: 0.4 },
@@ -159,6 +165,12 @@ export function facadeTextures(style: string) {
     g.addColorStop(1, "rgba(20,14,8,0)");
     c.fillStyle = g;
     c.fillRect(x, y, w, hh);
+  };
+  const aircon = (x: number, y: number, w: number, hh: number) => {
+    R("#c3c0b5", x, y, w, hh, 196);
+    R("#565d5d", x + w * 0.08, y + hh * 0.16, w * 0.84, hh * 0.52, 218);
+    R("#e5e0d4", x + w * 0.08, y + hh * 0.78, w * 0.84, hh * 0.08, 208);
+    shade(x, y + hh, w, C * 0.025, 0.3);
   };
   /** Rain streak running down from (x, y). */
   const streak = (x: number, y: number, w: number, len: number, a: number, green = false) => {
@@ -301,6 +313,9 @@ export function facadeTextures(style: string) {
           shade(wx - C * 0.05, wy - C * 0.02, ww + C * 0.1, C * 0.07, 0.38);
           R(spec.trim, wx - C * 0.018, wy - C * 0.018, ww + C * 0.036, wh + C * 0.036, 112);
           pane(wx, wy, ww, wh, { lit, glow, frame: spec.trim, mullV: 3, mullH: 2 });
+          if (spec.aircon && r() < 0.38) {
+            aircon(wx + ww * 0.72, wy + wh + C * 0.075, C * 0.2, C * 0.085);
+          }
           break;
         }
         case "rect": {
@@ -411,7 +426,7 @@ export function facadeTextures(style: string) {
           break;
         }
         case "ribbon": {
-          // orange spandrel with cream slab lines, continuous glazing above
+          // recessed spandrel with concrete slab lines and continuous glazing above
           R(accent, x, y + C * 0.62, C, C * 0.38, 190);
           R(spec.wall, x, y + C * 0.62, C, C * 0.035, 205);
           R(spec.wall, x, y + C - C * 0.04, C, C * 0.04, 205);
@@ -419,6 +434,7 @@ export function facadeTextures(style: string) {
           pane(x + C * 0.03, y + C * 0.1, C * 0.94, C * 0.5, { lit, glow, frame: "#d9d3c2", mullV: 3, mullH: 1 });
           R(spec.wall, x, y, C * 0.03, C * 0.62, 150);
           R(spec.wall, x + C * 0.97, y, C * 0.03, C * 0.62, 150);
+          if (spec.aircon && r() < 0.42) aircon(x + C * 0.74, y + C * 0.68, C * 0.2, C * 0.12);
           break;
         }
         case "grille": {
@@ -447,23 +463,21 @@ export function facadeTextures(style: string) {
         case "strip": {
           R(spec.trim, x, y + C - C * 0.05, C, C * 0.05, 186);
           const sy = wy + C * 0.08,
-            sh = wh * 0.5;
+            sh = wh * 0.72;
           R(spec.trim, x + C * 0.1, sy - C * 0.045, C * 0.8, C * 0.035, 200); // lintel band
           shade(x + C * 0.1, sy - C * 0.01, C * 0.8, C * 0.05, 0.35);
-          pane(x + C * 0.14, sy, C * 0.72, sh, { lit, glow, grille: true, frame: "#d8d2c2", mullV: 3 });
+          pane(x + C * 0.14, sy, C * 0.72, sh, { lit, glow, grille: true, frame: spec.trim, mullV: 3, mullH: 1 });
           R(spec.trim, x + C * 0.1, sy + sh, C * 0.8, C * 0.035, 200); // sill band
           shade(x + C * 0.1, sy + sh + C * 0.035, C * 0.8, C * 0.035, 0.25);
           break;
         }
         case "williams": {
-          const pink = (col + row) % 3 === 0,
-            green = (col + row * 2) % 5 === 0;
-          R("#e3ece2", x, y, C * 0.09, C, 190); // pilaster
-          R("rgba(0,0,0,0.12)", x + C * 0.09, y, C * 0.015, C);
-          if (pink) R(spec.trim, wx - C * 0.04, wy + wh, ww + C * 0.08, C * 0.24, 150);
-          if (green) R(accent, x + C * 0.09, y, C * 0.1, C, 160);
-          R("#dfe9de", wx - C * 0.04, wy - C * 0.04, ww + C * 0.08, wh * 0.72 + C * 0.08, 150);
-          pane(wx, wy, ww, wh * 0.72, { lit, glow, frame: "#cfd6cc", mullV: 1 });
+          R(spec.trim, x, y, C * 0.065, C, 175);
+          R("rgba(0,0,0,0.12)", x + C * 0.065, y, C * 0.015, C);
+          R(spec.accent ?? spec.wall, x, y + C * 0.94, C, C * 0.06, 170);
+          shade(wx - C * 0.05, wy - C * 0.04, ww + C * 0.1, wh * 0.8 + C * 0.08, 0.42);
+          R(spec.accent ?? spec.wall, wx - C * 0.05, wy - C * 0.04, ww + C * 0.1, wh * 0.8 + C * 0.08, 155);
+          pane(wx, wy, ww, wh * 0.72, { lit, glow, frame: "#737867", grille: true, mullV: 2, mullH: 1 });
           break;
         }
       }

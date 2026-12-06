@@ -9,10 +9,12 @@ import { P2, distToPolyline, offsetPoly, pointInPoly, rng, signedArea } from "@/
 import { FACADES } from "@/lib/facades";
 import { FILL_HOUSES } from "@/lib/context";
 import { ENTRANCES } from "@/lib/placement";
-import { textTexture } from "@/lib/textures";
+import { brickTexture, textTexture } from "@/lib/textures";
 import { M, facadeMaterial, paintMaterial } from "./materials";
 
-const BAY: Record<string, number> = { main: 3.8, colonial: 3.4, gothic: 4.4, modern: 4.2, hostel: 3.2, institutional: 3.6, industrial: 5, library: 4.2, williams: 3.3, workshop: 5.2, slater: 4.6, hallred: 3.4, hostel14: 3.4, whitewash: 3.8, tower: 5, context: 3.6, finblock: 4, gothicpink: 4.4, wolfenden: 3.4, hostel15: 3.4, bighostel: 3.4, guest: 4 };
+const BAY: Record<string, number> = { main: 3.8, colonial: 3.4, gothic: 4.4, modern: 4.2, hostel: 3.2, institutional: 3.6, industrial: 5, library: 4.2, williams: 4, workshop: 5.2, slater: 4.6, hallred: 3.4, hostel14: 3.4, whitewash: 3.8, tower: 5, context: 3.6, finblock: 4, itmanagement: 3.8, gothicpink: 4.4, wolfenden: 3.4, hostel15: 3.4, bighostel: 6.5, guest: 4, gymnasium: 4.4, institutehall: 4.2, annex: 4.2 };
+const SNT_ENTRY_WIDTH = 20;
+const SNT_ENTRY_DEPTH = 8.4;
 
 /** Textured facade walls: whole bays per edge so windows never get cut at corners. */
 function facadeWalls(b: GeoBuilder, pts: P2[], height: number, levels: number, bay: number, rand: () => number) {
@@ -46,6 +48,104 @@ function P(B: Builders, color: string) {
   let g = B.paint.get(color);
   if (!g) B.paint.set(color, (g = new GeoBuilder()));
   return g;
+}
+
+function edgeLengthAt(pts: P2[], position: P2) {
+  let nearest = Infinity;
+  let length = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i],
+      c = pts[(i + 1) % pts.length];
+    const distance = Math.hypot((a[0] + c[0]) / 2 - position[0], (a[1] + c[1]) / 2 - position[1]);
+    if (distance < nearest) {
+      nearest = distance;
+      length = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    }
+  }
+  return length;
+}
+
+function annexFront(b: Building) {
+  const e = ENTRANCES.get(b.name);
+  if (!e) return null;
+  const frontageWidth = edgeLengthAt(b.pts, e.pos);
+  const px = -e.normal[1],
+    pz = e.normal[0];
+  const at = (along: number, out: number): P2 => [e.pos[0] + px * along + e.normal[0] * out, e.pos[1] + pz * along + e.normal[1] * out];
+  const wingDepth = 6.2;
+  const wingWidth = Math.min(13, frontageWidth * 0.52);
+  const towerRadius = Math.min(3.8, frontageWidth * 0.2);
+  return {
+    at,
+    rot: Math.atan2(e.normal[0], e.normal[1]),
+    wingAlong: frontageWidth * 0.23,
+    wingDepth,
+    wingOut: wingDepth / 2 - 0.15,
+    wingWidth,
+    towerAlong: -frontageWidth / 2 + towerRadius,
+    towerRadius,
+  };
+}
+
+function addWilliamsRearCore(B: Builders, b: Building) {
+  const e = ENTRANCES.get(b.name);
+  if (!e) return;
+
+  const nx = e.normal[0],
+    nz = e.normal[1],
+    px = -nz,
+    pz = nx;
+  const frontDepth = Math.abs((e.pos[0] - b.center[0]) * nx + (e.pos[1] - b.center[1]) * nz);
+  const width = 9,
+    projection = 4.4,
+    overlap = 1.2,
+    depth = projection + overlap,
+    centerOut = frontDepth + (projection - overlap) / 2;
+  const cx = b.center[0] - nx * centerOut,
+    cz = b.center[1] - nz * centerOut,
+    rot = Math.atan2(nx, nz);
+  const H = b.height,
+    floorHeight = H / b.meta.levels;
+  const backPoint = (along: number, out: number): P2 => [cx + px * along - nx * out, cz + pz * along - nz * out];
+  const wall = P(B, "#b9bdb3"),
+    trim = P(B, "#82897c");
+
+  wall.box(cx, H / 2, cz, width, H, depth, rot);
+  B.collider.box(cx, H / 2, cz, width, H, depth, rot);
+  wall.box(cx, H + 0.25, cz, width + 0.45, 0.5, depth + 0.45, rot);
+
+  const faceOut = depth / 2 + 0.08;
+  for (let floor = 0; floor < b.meta.levels; floor++) {
+    const y = floor * floorHeight + floorHeight * 0.57;
+    for (const along of [-2.45, 0, 2.45]) {
+      const [x, z] = backPoint(along, faceOut);
+      B.dark.box(x, y, z, 1.25, 1.55, 0.12, rot);
+      trim.box(x, y + 0.83, z, 1.42, 0.1, 0.16, rot);
+      trim.box(x, y - 0.83, z, 1.42, 0.1, 0.16, rot);
+    }
+    if (floor > 0) {
+      const [x, z] = backPoint(0, faceOut);
+      trim.box(x, floor * floorHeight, z, width + 0.2, 0.12, 0.16, rot);
+    }
+  }
+  for (const along of [-width / 2 + 0.1, width / 2 - 0.1]) {
+    const [x, z] = backPoint(along, faceOut);
+    trim.box(x, H / 2, z, 0.24, H, 0.18, rot);
+  }
+
+  for (let floor = 1; floor < b.meta.levels; floor += 2) {
+    const y = floor * floorHeight + 0.12;
+    const [sx, sz] = backPoint(0, depth / 2 + 0.72);
+    trim.box(sx, y, sz, width + 1, 0.22, 1.55, rot);
+    B.collider.box(sx, y, sz, width + 1, 0.22, 1.55, rot);
+    const railColor = P(B, "#747b70");
+    const [rx, rz] = backPoint(0, depth / 2 + 1.42);
+    railColor.box(rx, y + 0.52, rz, width + 1, 0.1, 0.1, rot);
+    for (let along = -width / 2; along <= width / 2; along += 1.4) {
+      const [x, z] = backPoint(along, depth / 2 + 1.42);
+      railColor.box(x, y + 0.26, z, 0.07, 0.62, 0.07, rot);
+    }
+  }
 }
 
 interface Edge {
@@ -106,9 +206,18 @@ interface Feat {
   roofClutter?: boolean;
 }
 const FEATS: Record<string, Feat> = {
-  main: { chajja: { d: 0.5, w: 0.6, y: 0.835, color: "#e7d7a6" }, slab: { off: 0.1, h: 0.14, color: "#d9c084" }, roofClutter: true },
+  main: { chajja: { d: 0.5, w: 0.6, y: 0.835, color: "#e7d7a6" }, slab: { off: 0.1, h: 0.14, color: "#b26850" }, roofClutter: true },
+  annex: { slab: { off: 0.12, h: 0.16, color: "#dedbd4" }, eave: { off: 0.45, color: "#dedbd4" }, roofClutter: false },
+  institutehall: {
+    pilaster: { w: 0.28, d: 0.18, color: "#c76140" },
+    slab: { off: 0.16, h: 0.2, color: "#c76140" },
+    chajja: { d: 0.28, w: 0.82, y: 0.86, color: "#a84d38" },
+    eave: { off: 0.42, color: "#a84d38" },
+    roofClutter: false,
+  },
   finblock: { pilaster: { w: 0.24, d: 0.55, color: "#d2622b", mid: true }, slab: { off: 0.2, h: 0.22, color: "#f1e3b6" }, eave: { off: 0.7, color: "#f1e3b6" }, roofClutter: true },
-  modern: { slab: { off: 0.32, h: 0.2, color: "#f0e2bc" }, eave: { off: 0.6, color: "#f0e2bc" }, roofClutter: true },
+  itmanagement: { slab: { off: 0.14, h: 0.18, color: "#b76a52" }, chajja: { d: 0.38, w: 0.72, y: 0.84, color: "#e7d7a6" }, eave: { off: 0.5, color: "#e7d7a6" }, roofClutter: true },
+  modern: { slab: { off: 0.32, h: 0.2, color: "#aeb2b0" }, eave: { off: 0.6, color: "#aeb2b0" }, roofClutter: true },
   library: { slab: { off: 0.12, h: 0.16, color: "#e2ddd0" }, roofClutter: true },
   colonial: { pilaster: { w: 0.32, d: 0.14, color: "#8a3128" }, slab: { off: 0.2, h: 0.24, color: "#8a3128" }, eave: { off: 0.75, color: "#8a3128" }, roofClutter: true },
   hallred: { slab: { off: 0.16, h: 0.18, color: "#f2e4cc" }, eave: { off: 0.75, color: "#7a2a22" }, roofClutter: true },
@@ -116,9 +225,9 @@ const FEATS: Record<string, Feat> = {
   hostel: { slab: { off: 0.28, h: 0.26, color: "#8f3128" }, chajja: { d: 0.42, w: 0.62, y: 0.86, color: "#8f3128" }, eave: { off: 0.6, color: "#8f3128" }, roofClutter: true },
   hostel14: { balcony: { off: 1.15, h: 1.0, color: "#f08a3c", slab: "#f0e6d2" }, eave: { off: 1.25, color: "#f0e6d2" }, roofClutter: true },
   hostel15: { balcony: { off: 1.1, h: 0.95, color: "#f1c843", slab: "#d86a9a" }, eave: { off: 1.2, color: "#d86a9a" }, roofClutter: true },
-  bighostel: { balcony: { off: 0.9, h: 1.0, color: "#8a4a3c", slab: "#eadcc4" }, eave: { off: 1.0, color: "#eadcc4" }, roofClutter: true },
-  williams: { slab: { off: 0.14, h: 0.14, color: "#e3ece2" }, roofClutter: true },
-  guest: { chajja: { d: 0.5, w: 0.84, y: 0.73, color: "#d9773f" }, eave: { off: 0.55, color: "#d9773f" }, roofClutter: true },
+  bighostel: { slab: { off: 0.16, h: 0.2, color: "#9b493e" }, pilaster: { w: 0.5, d: 0.45, color: "#9b493e" }, eave: { off: 0.55, color: "#f0ece5" }, roofClutter: false },
+  williams: { slab: { off: 0.14, h: 0.16, color: "#b9bba8" }, eave: { off: 0.55, color: "#969a75" }, roofClutter: true },
+  guest: { chajja: { d: 0.5, w: 0.84, y: 0.73, color: "#809777" }, eave: { off: 0.45, color: "#809777" }, roofClutter: false },
   institutional: { chajja: { d: 0.45, w: 0.6, y: 0.835, color: "#c96f44" }, slab: { off: 0.12, h: 0.16, color: "#c96f44" }, roofClutter: true },
   whitewash: { roofClutter: false },
 };
@@ -244,18 +353,20 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
     }
   }
   addDetails(B, b, rand);
-
-  // Roof: if courtyard exists, cut the inner hole using earcut holes triangulation!
+  if (b.name === "Lt. Williams Hall") addWilliamsRearCore(B, b);
   if (innerCourtyard) {
     B.roof.poly(pts, H, 5, [innerCourtyard]);
   } else {
     B.roof.poly(pts, H, 5);
   }
+  if (b.name === "Institute Hall") {
+    instituteHallNorthFacade(B, b);
+  }
   // parapet
   const isGothic = style === "gothic" || style === "gothicpink";
-  const heritage = isGothic || style === "workshop" || style === "slater";
+  const heritage = isGothic || style === "workshop" || style === "slater" || style === "gymnasium";
   // masonry colour of turrets, battlements and buttresses for the three Gothic-revival treatments
-  const G = style === "gothic" ? B.buff : style === "gothicpink" ? P(B, "#d6a394") : style === "slater" ? B.red : B.trim;
+  const G = style === "gothic" ? B.buff : style === "gothicpink" ? P(B, "#d6a394") : style === "gymnasium" ? P(B, "#b95f66") : style === "slater" ? B.red : B.trim;
   const accent = heritage ? G : style === "tower" || style === "hostel" || style === "colonial" || style === "hallred" ? B.red : B.trim;
   const flatTop = !!FEATS[style]?.eave || style === "modern" || style === "williams" || style === "main";
   (heritage ? G : B.trim).extrude(pts, H, H + (heritage ? 0.5 : 0.9));
@@ -287,7 +398,7 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
       const q = pts[(i + 1) % pts.length];
       const cross = ((c[0] - p[0]) * (q[1] - c[1]) - (c[1] - p[1]) * (q[0] - c[0])) * sign;
       if (cross > 0.5) {
-        turret(c[0], c[1], style === "slater" ? 0.75 : 1.15, H + 2.4);
+        turret(c[0], c[1], style === "slater" || style === "gymnasium" ? 0.75 : 1.15, H + 2.4);
         if (!isGothic) {
           // conical spirelets on the Workshop turrets / pinnacles on Slater Hall
           G.prism(c[0], c[1], 0.7, H + 2.4, H + 3.3, 8);
@@ -412,30 +523,87 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
   }
   // door, canopy and entrance steps
   const e = ENTRANCES.get(b.name);
-  if (e && style !== "tower") {
+  if (e && style !== "tower" && b.name !== "1000-Seater Boys' Hostel" && b.name !== "Main Academic Building") {
     const rot = Math.atan2(e.normal[0], e.normal[1]);
-    const big = style === "main";
-    const dw = big ? 3 : 1.8,
-      dh = big ? 3.6 : 2.5;
-    B.dark.box(e.pos[0] + e.normal[0] * 0.06, dh / 2 + 0.3, e.pos[1] + e.normal[1] * 0.06, dw, dh, 0.14, rot);
-    B.trim.box(e.pos[0] + e.normal[0] * 0.08, dh + 0.55, e.pos[1] + e.normal[1] * 0.08, dw + 0.8, 0.5, 0.3, rot);
-    if (["colonial", "hostel", "williams", "institutional", "hallred", "hostel14", "hostel15", "bighostel", "wolfenden", "guest", "finblock"].includes(style)) {
-      // projecting entrance canopy on two posts, as on Sen, Williams and Wolfenden halls
-      const cw = dw + 3.2;
-      const canopy = style === "williams" ? P(B, "#58b77f") : style === "guest" || style === "finblock" || style === "institutional" ? P(B, FACADES[style].trim) : B.red;
-      canopy.box(e.pos[0] + e.normal[0] * 1.6, dh + 0.75, e.pos[1] + e.normal[1] * 1.6, cw, 0.32, 3.2, rot);
-      for (const o of [-cw / 2 + 0.3, cw / 2 - 0.3]) B.trim.box(e.pos[0] + e.normal[0] * 2.9 - e.normal[1] * o, (dh + 0.6) / 2, e.pos[1] + e.normal[1] * 2.9 + e.normal[0] * o, 0.3, dh + 0.6, 0.3, rot);
+    const isScienceBuilding = b.name === "Science & Technology Building";
+    const big = style === "itmanagement";
+    const dw = big ? 3 : style === "guest" ? 2.8 : style === "institutehall" ? 3.2 : style === "williams" ? 5.4 : 1.8,
+      dh = big ? 3.6 : style === "institutehall" ? 2.8 : 2.5;
+    if (!isScienceBuilding) {
+      (style === "williams" ? B.glass : B.dark).box(e.pos[0] + e.normal[0] * 0.06, dh / 2 + 0.3, e.pos[1] + e.normal[1] * 0.06, dw, dh, 0.14, rot);
+      B.trim.box(e.pos[0] + e.normal[0] * 0.08, dh + 0.55, e.pos[1] + e.normal[1] * 0.08, dw + 0.8, 0.5, 0.3, rot);
+      if (style === "williams") {
+        const px = -e.normal[1],
+          pz = e.normal[0],
+          mullion = P(B, "#747b70");
+        for (const along of [-dw / 6, dw / 6]) {
+          mullion.box(e.pos[0] + e.normal[0] * 0.15 + px * along, dh / 2 + 0.3, e.pos[1] + e.normal[1] * 0.15 + pz * along, 0.08, dh - 0.2, 0.12, rot);
+        }
+      }
     }
-    for (let s = 0; s < 2; s++) B.trim.box(e.pos[0] + e.normal[0] * (0.7 + s * 0.45), 0.3 - s * 0.15 - 0.02, e.pos[1] + e.normal[1] * (0.7 + s * 0.45), dw + 2.2, 0.16, 1.5, rot);
-    if (style === "main") {
-      // Projecting entrance block with the red-brown signboard (official photo: main building
-      // viewed from the Parade Ground).
+    if (["colonial", "hostel", "williams", "institutional", "institutehall", "hallred", "hostel14", "hostel15", "wolfenden", "guest", "finblock"].includes(style)) {
+      // projecting entrance canopy on two posts, as on Sen, Williams and Wolfenden halls
+      const frontLength = style === "guest" || style === "williams" ? edgeLengthAt(b.pts, e.pos) : 0;
+      const cw = style === "guest" ? Math.max(8, frontLength - 1.2) : style === "williams" ? Math.min(17, frontLength - 1.2) : style === "institutehall" ? 8.5 : dw + 3.2;
+      const canopy = style === "guest" || style === "finblock" || style === "institutional" || style === "institutehall" || style === "williams" ? P(B, FACADES[style].trim) : B.red;
+      if (style === "institutehall") {
+        const tx = -e.normal[1], tz = e.normal[0];
+        const point = (along: number, out: number, y: number): [number, number, number] => [
+          e.pos[0] + tx * along + e.normal[0] * out,
+          y,
+          e.pos[1] + tz * along + e.normal[1] * out,
+        ];
+        const half = cw / 2;
+        const back = 0.25, front = 3.2;
+        const eaveY = dh + 0.95, ridgeY = dh + 1.75;
+        const tileRoof = P(B, "#a84d38");
+        tileRoof.quad(point(-half, back, eaveY), point(0, back, ridgeY), point(0, front, ridgeY), point(-half, front, eaveY));
+        tileRoof.quad(point(0, back, ridgeY), point(half, back, eaveY), point(half, front, eaveY), point(0, front, ridgeY));
+        const tileLines = P(B, "#c16b4b");
+        for (let out = 0.65; out < front; out += 0.5) {
+          tileLines.quad(point(-half, out, eaveY + 0.02), point(0, out, ridgeY + 0.02), point(0, out + 0.035, ridgeY + 0.02), point(-half, out + 0.035, eaveY + 0.02));
+          tileLines.quad(point(0, out, ridgeY + 0.02), point(half, out, eaveY + 0.02), point(half, out + 0.035, eaveY + 0.02), point(0, out + 0.035, ridgeY + 0.02));
+        }
+        const posts = P(B, FACADES[style].trim);
+        for (const along of [-half + 0.25, half - 0.25]) {
+          const [x, y, z] = point(along, front - 0.1, dh / 2);
+          posts.box(x, y, z, 0.32, dh, 0.32, rot);
+        }
+      } else if (style === "williams") {
+        const px = -e.normal[1],
+          pz = e.normal[0],
+          roofDepth = 4.8,
+          fascia = P(B, "#878c69"),
+          columns = P(B, "#b9bba8");
+        const point = (along: number, out: number): P2 => [e.pos[0] + px * along + e.normal[0] * out, e.pos[1] + pz * along + e.normal[1] * out];
+        const [rx, rz] = point(0, roofDepth / 2);
+        canopy.box(rx, dh + 0.65, rz, cw, 0.34, roofDepth, rot);
+        B.collider.box(rx, dh + 0.65, rz, cw, 0.34, roofDepth, rot);
+        const [fx, fz] = point(0, roofDepth - 0.08);
+        fascia.box(fx, dh + 1.3, fz, cw, 1.05, 0.28, rot);
+        B.collider.box(fx, dh + 1.3, fz, cw, 1.05, 0.28, rot);
+        for (const along of [-cw / 2 + 0.4, cw / 2 - 0.4]) {
+          const [x, z] = point(along, roofDepth - 0.35);
+          columns.box(x, (dh + 1.1) / 2, z, 0.42, dh + 1.1, 0.42, rot);
+          B.collider.box(x, (dh + 1.1) / 2, z, 0.42, dh + 1.1, 0.42, rot);
+          columns.box(x, 0.2, z, 0.72, 0.4, 0.72, rot);
+        }
+      } else {
+        canopy.box(e.pos[0] + e.normal[0] * 1.6, dh + 0.75, e.pos[1] + e.normal[1] * 1.6, cw, 0.32, 3.2, rot);
+        for (const o of [-cw / 2 + 0.3, cw / 2 - 0.3]) B.trim.box(e.pos[0] + e.normal[0] * 2.9 - e.normal[1] * o, (dh + 0.6) / 2, e.pos[1] + e.normal[1] * 2.9 + e.normal[0] * o, 0.3, dh + 0.6, 0.3, rot);
+      }
+    }
+    if (!isScienceBuilding) {
+      for (let s = 0; s < 2; s++) B.trim.box(e.pos[0] + e.normal[0] * (0.7 + s * 0.45), 0.3 - s * 0.15 - 0.02, e.pos[1] + e.normal[1] * (0.7 + s * 0.45), dw + (style === "institutehall" ? 3.4 : style === "williams" ? 10 : 2.2), 0.16, 1.5, rot);
+    }
+    if (style === "itmanagement") {
+      // The projecting entrance block is centered on the IT & Management facade.
       const px = -e.normal[1],
         pz = e.normal[0];
       const bw = 17,
         bd = 7.5,
         bh = levelHeight(style) * 2 + 1.1;
-      const W = P(B, FACADES.main.wall);
+      const W = P(B, FACADES[style].wall);
       const at = (along: number, out: number): [number, number] => [e.pos[0] + px * along + e.normal[0] * out, e.pos[1] + pz * along + e.normal[1] * out];
       const cx = at(0, bd / 2)[0],
         cz = at(0, bd / 2)[1];
@@ -444,13 +612,13 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
       W.box(cx, (bh + porch) / 2, cz, bw, bh - porch, bd, rot);
       B.trim.box(cx, bh + 0.12, cz, bw + 0.5, 0.24, bd + 0.5, rot); // coping
       B.trim.box(cx, porch - 0.1, cz, bw + 0.3, 0.2, bd + 0.3, rot);
-      // terracotta signboard (lettering is drawn by <MainSign>)
+      // terracotta signboard (lettering is drawn by <ITManagementSign>)
       const [sgx, sgz] = at(0, bd + 0.06);
       P(B, "#b4502e").box(sgx, porch + 1.75, sgz, bw - 3, 2.5, 0.16, rot);
       // row of small square windows above the board, in orange frames
       for (let k = -3; k <= 3; k++) {
         const [wx, wz] = at(k * 2.05, bd + 0.05);
-        P(B, "#c8642f").box(wx, bh - 1.05, wz, 1.15, 1.15, 0.1, rot);
+        P(B, "#a95a43").box(wx, bh - 1.05, wz, 1.15, 1.15, 0.1, rot);
         B.dark.box(wx + e.normal[0] * 0.04, bh - 1.05, wz + e.normal[1] * 0.04, 0.85, 0.85, 0.1, rot);
       }
       // side walls of the upper storey get windows too
@@ -459,10 +627,11 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
         B.dark.box(wx, porch + 2.2, wz, 0.1, 1.6, 1.3, rot);
       }
       // columns
+      const column = P(B, "#302e2b");
       for (const o of [-bw / 2 + 0.5, -3.4, 3.4, bw / 2 - 0.5]) {
         for (const out of [bd - 0.45, bd / 2]) {
           const [x, z] = at(o, out);
-          W.box(x, porch / 2, z, 0.7, porch, 0.7, rot);
+          column.box(x, porch / 2, z, 0.7, porch, 0.7, rot);
           B.collider.box(x, 2, z, 0.8, 4, 0.8, rot);
         }
       }
@@ -525,48 +694,150 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
     B.trim.extrude(inset, H + LH, H + LH + 0.7);
   }
   if (b.name === "Ramanujan Central Library" && e) {
-    // Entrance composition from the reference thumbnails (references/ramanujan-central-library):
-    // glass curtain wall over the doors, plum sign band and upper fascia, a tall cream block to the
-    // right with a glazed slot, and a single-storey quarter-round wing to the left.
+    // Front elevation and side service details follow the user-provided photographs.
     const rot = Math.atan2(e.normal[0], e.normal[1]);
     const px = -e.normal[1],
       pz = e.normal[0];
     const at = (along: number, out: number): [number, number] => [e.pos[0] + px * along + e.normal[0] * out, e.pos[1] + pz * along + e.normal[1] * out];
+    const frontageWidth = edgeLengthAt(pts, e.pos);
+    const bandWidth = Math.min(10.6, frontageWidth - 0.8);
+    const curtainWidth = Math.min(10, frontageWidth - 1.6);
     const [gx, gz] = at(0, 0.25);
-    B.glass.box(gx, 3.9 + (H - 5.4) / 2, gz, 10, H - 5.4, 0.3, rot); // curtain wall
-    for (let k = -2; k <= 2; k++) B.trim.box(...at(k * 2, 0.42).slice(0, 1) as [number], 3.9 + (H - 5.4) / 2, at(k * 2, 0.42)[1], 0.08, H - 5.4, 0.06, rot);
-    const [sx, sz] = at(0, 0.9);
-    B.red.box(sx, 3.35, sz, 10.6, 1.1, 1.6, rot); // sign band doubling as door canopy
-    const [fx, fz] = at(0, 0.5);
-    B.red.box(fx, H - 0.9, fz, 10.6, 1.3, 0.8, rot); // upper fascia
-    const [dx, dz] = at(0, 0.3);
-    B.glass.box(dx, 1.45, dz, 6, 2.7, 0.2, rot); // glazed doors
-    const [tx, tz] = at(-9, 1.2);
-    B.trim.box(tx, (H + 1.6) / 2, tz, 7.5, H + 1.6, 3.4, rot); // tall block
-    const [wx, wz] = at(-9, 2.95);
-    B.glass.box(wx, H * 0.62, wz, 2.4, H * 0.55, 0.1, rot);
-    B.collider.box(tx, (H + 1.6) / 2, tz, 7.5, H + 1.6, 3.4, rot);
-    const [cx, cz] = at(10, 1.5);
-    B.trim.prism(cx, cz, 6.2, 0, 3.9, 20); // curved single-storey wing
-    B.trim.prism(cx, cz, 6.5, 3.9, 4.15, 20);
+    const glassBottom = 4.1,
+      glassHeight = 4.8,
+      glassY = glassBottom + glassHeight / 2;
+    B.glass.box(gx, glassY, gz, curtainWidth, glassHeight, 0.3, rot);
     for (let k = -2; k <= 2; k++) {
-      const a = rot + k * 0.28;
-      B.glass.box(cx + Math.sin(a) * 6.22, 2.1, cz + Math.cos(a) * 6.22, 1.5, 1.3, 0.08, a);
+      const [mx, mz] = at((k * curtainWidth) / 5, 0.42);
+      B.trim.box(mx, glassY, mz, 0.08, glassHeight, 0.06, rot);
     }
-    B.collider.prism(cx, cz, 6.3, 0, 4.1, 12);
+    B.trim.box(gx, glassY, gz, curtainWidth, 0.08, 0.38, rot);
+
+    const [slotBandX, slotBandZ] = at(0, 0.28);
+    P(B, "#8f7680").box(slotBandX, 10.02, slotBandZ, Math.min(10.2, bandWidth), 1.45, 0.42, rot);
+    const [slotX, slotZ] = at(0, 0.52);
+    B.dark.box(slotX, 10.02, slotZ, Math.min(8.6, bandWidth - 1.6), 0.9, 0.08, rot);
+    const [slotGlassX, slotGlassZ] = at(0, 0.59);
+    B.glass.box(slotGlassX, 10.02, slotGlassZ, Math.min(7.8, bandWidth - 2.4), 0.58, 0.04, rot);
+    for (let k = -3; k <= 3; k++) {
+      const [mx, mz] = at((k * Math.min(7.8, bandWidth - 2.4)) / 6, 0.62);
+      B.trim.box(mx, 10.02, mz, 0.045, 0.58, 0.04, rot);
+    }
+
+    const [sx, sz] = at(0, 0.9);
+    P(B, "#6b3a52").box(sx, 3.35, sz, bandWidth, 1.1, 1.6, rot);
+    const [fx, fz] = at(0, 0.5);
+    P(B, "#8f7680").box(fx, H - 0.9, fz, bandWidth, 1.3, 0.8, rot);
+    const [dx, dz] = at(0, 0.3);
+    B.glass.box(dx, 1.45, dz, 6, 2.7, 0.2, rot);
+    for (let k = -2; k <= 2; k++) {
+      const [mx, mz] = at(k * 1.2, 0.44);
+      B.trim.box(mx, 1.45, mz, 0.06, 2.45, 0.05, rot);
+    }
+    if (frontageWidth > 25) {
+      const [tx, tz] = at(-9, 1.2);
+      B.trim.box(tx, (H + 1.6) / 2, tz, 7.5, H + 1.6, 3.4, rot);
+      const [wx, wz] = at(-9, 2.95);
+      B.glass.box(wx, H * 0.62, wz, 2.4, H * 0.55, 0.1, rot);
+      B.collider.box(tx, (H + 1.6) / 2, tz, 7.5, H + 1.6, 3.4, rot);
+      const [cx, cz] = at(10, 1.5);
+      B.trim.prism(cx, cz, 6.2, 0, 3.9, 20);
+      B.trim.prism(cx, cz, 6.5, 3.9, 4.15, 20);
+      for (const y of [0.6, 1.25, 1.9, 2.55, 3.2, 3.82]) B.trim.prism(cx, cz, 6.23, y, y + 0.04, 20);
+      for (let k = -2; k <= 2; k++) {
+        const a = rot + k * 0.28;
+        B.glass.box(cx + Math.sin(a) * 6.22, 2.1, cz + Math.cos(a) * 6.22, 1.5, 1.3, 0.08, a);
+      }
+      B.collider.prism(cx, cz, 6.3, 0, 4.1, 12);
+    }
+
+    const libraryEdges = edgesOf(pts, BAY.library);
+    const frontEdge = libraryEdges.reduce((best, edge) => {
+      const d = Math.hypot((edge.a[0] + edge.c[0]) / 2 - e.pos[0], (edge.a[1] + edge.c[1]) / 2 - e.pos[1]);
+      const bestD = Math.hypot((best.a[0] + best.c[0]) / 2 - e.pos[0], (best.a[1] + best.c[1]) / 2 - e.pos[1]);
+      return d < bestD ? edge : best;
+    });
+    const serviceEdge = libraryEdges.filter(
+      (edge) =>
+        edge !== frontEdge &&
+        (edge.a === frontEdge.a || edge.a === frontEdge.c || edge.c === frontEdge.a || edge.c === frontEdge.c),
+    ).sort((a, b) => b.len - a.len)[0];
+    if (serviceEdge) {
+      const faceAngle = Math.atan2(serviceEdge.nx, serviceEdge.nz);
+      const pointOnSide = (t: number, out: number): [number, number] => [
+        serviceEdge.a[0] + (serviceEdge.c[0] - serviceEdge.a[0]) * t + serviceEdge.nx * out,
+        serviceEdge.a[1] + (serviceEdge.c[1] - serviceEdge.a[1]) * t + serviceEdge.nz * out,
+      ];
+      const [doorX, doorZ] = pointOnSide(0.13, 0.12);
+      P(B, "#65745e").box(doorX, 1.3, doorZ, 1.35, 2.5, 0.18, faceAngle);
+      const [doorTrimX, doorTrimZ] = pointOnSide(0.13, 0.23);
+      B.trim.box(doorTrimX, 2.62, doorTrimZ, 1.55, 0.16, 0.3, faceAngle);
+
+      for (const t of [0.31, 0.46, 0.61, 0.76]) {
+        const [ax, az] = pointOnSide(t, 0.23);
+        const [grilleX, grilleZ] = pointOnSide(t, 0.49);
+        P(B, "#d5d4ce").box(ax, 1.42, az, 1.2, 0.76, 0.48, faceAngle);
+        B.dark.box(grilleX, 1.42, grilleZ, 0.78, 0.44, 0.04, faceAngle);
+        for (const y of [1.24, 1.36, 1.48, 1.6]) B.trim.box(grilleX, y, grilleZ, 0.7, 0.025, 0.05, faceAngle);
+      }
+    }
   }
   if (b.name === "Science & Technology Building" && e) {
-    // red ribbed dome over the main entrance and the terracotta stair tower at the end of the block
     const rot = Math.atan2(e.normal[0], e.normal[1]);
-    const dome = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(e.pos[0] + e.normal[0] * 4.5, 3.4, e.pos[1] + e.normal[1] * 4.5), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), new THREE.Vector3(9, 4.2, 6.5));
-    B.red.add(dome, m);
-    B.trim.box(e.pos[0] + e.normal[0] * 4.5, 1.7, e.pos[1] + e.normal[1] * 4.5, 17, 3.4, 8.6, rot);
-    for (let k = -3; k <= 3; k++) B.dark.box(e.pos[0] + e.normal[0] * 8.82 - e.normal[1] * k * 2.2, 1.6, e.pos[1] + e.normal[1] * 8.82 + e.normal[0] * k * 2.2, 1.6, 2.6, 0.06, rot);
-    B.collider.box(e.pos[0] + e.normal[0] * 4.5, 3.6, e.pos[1] + e.normal[1] * 4.5, 17, 7.2, 8.6, rot);
-    // stair tower: at the footprint end furthest "left" of the entrance
     const px = -e.normal[1],
       pz = e.normal[0];
+    const at = (along: number, out: number): P2 => [e.pos[0] + px * along + e.normal[0] * out, e.pos[1] + pz * along + e.normal[1] * out];
+    const frontageWidth = edgeLengthAt(pts, e.pos);
+    const width = Math.min(SNT_ENTRY_WIDTH, frontageWidth - 2);
+    const depth = SNT_ENTRY_DEPTH;
+    const centerOut = depth / 2;
+    const entryCenter = at(0, centerOut);
+    const coral = P(B, "#d77c76");
+    const pale = P(B, "#d1d3d0");
+    const ledge = P(B, "#b8bfbd");
+    const columns = P(B, "#6b858b");
+
+    // Raised coral frame and pale, slit-windowed panel above the glazed entrance.
+    pale.box(entryCenter[0], 11.1, entryCenter[1], width - 5, 8.2, depth, rot);
+    for (const side of [-1, 1]) {
+      const sideCenter = at(side * (width / 2 - 1.15), centerOut);
+      coral.box(sideCenter[0], 10.35, sideCenter[1], 2.3, 10.5, depth, rot);
+    }
+    coral.box(entryCenter[0], 6.45, entryCenter[1], width, 1.55, depth, rot);
+    for (const y of [8.5, 11.05, 13.6]) {
+      const windowCenter = at(0, depth + 0.08);
+      B.glass.box(windowCenter[0], y, windowCenter[1], width - 7, 0.4, 0.14, rot);
+      for (const along of [-5, -2.5, 0, 2.5, 5]) {
+        const [x, z] = at(along, depth + 0.17);
+        B.trim.box(x, y, z, 0.08, 0.4, 0.12, rot);
+      }
+    }
+    for (const y of [7.3, 10.0, 12.6, 15.35]) {
+      ledge.box(entryCenter[0], y, entryCenter[1], width + 1.2, 0.28, depth + 0.6, rot);
+    }
+
+    const glassCenter = at(0, 0.12);
+    B.glass.box(glassCenter[0], 1.95, glassCenter[1], width - 5, 3.9, 0.14, rot);
+    for (const along of [-6, -3, 0, 3, 6]) {
+      const [x, z] = at(along, 0.24);
+      B.trim.box(x, 1.95, z, 0.08, 3.9, 0.12, rot);
+    }
+
+    for (const along of [-width / 2 + 1.2, -width / 6, width / 6, width / 2 - 1.2]) {
+      const [x, z] = at(along, depth - 1.1);
+      columns.prism(x, z, 0.48, 0, 5.65, 16, rot);
+      B.collider.prism(x, z, 0.48, 0, 5.65, 16, rot);
+    }
+    ledge.box(entryCenter[0], 5.7, entryCenter[1], width + 0.8, 0.36, depth + 0.5, rot);
+    for (let step = 0; step < 5; step++) {
+      const [x, z] = at(0, depth + 2.1 - step * 0.72);
+      const y = 0.14 + step * 0.23;
+      ledge.box(x, y, z, width + 1.2, 0.28, 0.82, rot);
+      B.collider.box(x, y, z, width + 1.2, 0.28, 0.82, rot);
+    }
+
+    // Keep the dark stair tower at the end of the block.
+    // stair tower: at the footprint end furthest "left" of the entrance
     let far = pts[0],
       best = -Infinity;
     for (const q of pts) {
@@ -578,18 +849,111 @@ function addBuilding(B: Builders, b: Building, rand: () => number) {
     }
     const tx = far[0] + px * 2.5 + e.normal[0] * 1.5,
       tz = far[1] + pz * 2.5 + e.normal[1] * 1.5;
-    B.red.box(tx, (H + 3) / 2, tz, 8, H + 3, 9, rot);
+    P(B, "#535b5f").box(tx, (H + 3) / 2, tz, 8, H + 3, 9, rot);
     for (let lv = 0; lv < b.meta.levels; lv++) for (const o of [-2, 2]) B.dark.box(tx + e.normal[0] * 4.52 + px * o, lv * levelHeight(style) + 2, tz + e.normal[1] * 4.52 + pz * o, 1.5, 1.5, 0.06, rot);
     B.collider.box(tx, (H + 3) / 2, tz, 8, H + 3, 9, rot);
+  }
+  if (b.name === "1000-Seater Boys' Hostel" && e) {
+    const rot = Math.atan2(e.normal[0], e.normal[1]);
+    const px = -e.normal[1],
+      pz = e.normal[0];
+    const at = (along: number, out: number): P2 => [e.pos[0] + px * along + e.normal[0] * out, e.pos[1] + pz * along + e.normal[1] * out];
+    const atriumWidth = 14;
+    const [glassX, glassZ] = at(0, 0.38);
+    B.glass.box(glassX, H / 2, glassZ, atriumWidth, H, 0.4, rot);
+    B.collider.box(glassX, H / 2, glassZ, atriumWidth, H, 0.8, rot);
+    for (const along of [-7.3, 7.3]) {
+      const [x, z] = at(along, 0.52);
+      B.red.box(x, H / 2, z, 0.55, H, 0.55, rot);
+    }
+    for (const along of [-4.7, 0, 4.7]) {
+      const [x, z] = at(along, 0.61);
+      B.trim.box(x, H / 2, z, 0.22, H, 0.55, rot);
+    }
+    for (let level = 1; level < b.meta.levels; level++) {
+      const [x, z] = at(0, 0.62);
+      B.red.box(x, level * levelHeight(style), z, atriumWidth + 0.3, 0.18, 0.62, rot);
+    }
+
+    const [doorX, doorZ] = at(0, 0.68);
+    B.dark.box(doorX, 2.2, doorZ, 8, 4.4, 0.08, rot);
+    const canopy = new THREE.CylinderGeometry(1, 1, 1, 40);
+    const [canopyX, canopyZ] = at(0, 4.55);
+    const canopyMatrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(canopyX, 5.5, canopyZ),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot),
+      new THREE.Vector3(10.5, 0.42, 4.4),
+    );
+    B.trim.add(canopy, canopyMatrix);
+    for (const along of [-7.5, -2.5, 2.5, 7.5]) {
+      const [x, z] = at(along, 7.4);
+      B.trim.prism(x, z, 0.34, 0, 5.3, 12);
+      B.collider.prism(x, z, 0.34, 0, 5.3, 12);
+    }
+    for (let step = 0; step < 3; step++) {
+      const [x, z] = at(0, 9.1 - step * 0.72);
+      B.trim.box(x, 0.16 + step * 0.22, z, 17, 0.32, 0.78, rot);
+      B.collider.box(x, 0.16 + step * 0.22, z, 17, 0.32, 0.78, rot);
+    }
+  }
+  if (b.name === "Boys' Hostel Block" && e) {
+    const rot = Math.atan2(e.normal[0], e.normal[1]);
+    const px = -e.normal[1],
+      pz = e.normal[0];
+    const frontageWidth = edgeLengthAt(pts, e.pos);
+    const at = (along: number, out: number): P2 => [e.pos[0] + px * along + e.normal[0] * out, e.pos[1] + pz * along + e.normal[1] * out];
+    const balconyWidth = Math.min(9, frontageWidth * 0.38);
+    const balconyAlong = frontageWidth * 0.25;
+    const storeyHeight = H / b.meta.levels;
+    const balcony = P(B, FACADES.hostel.trim);
+    for (let level = 1; level < b.meta.levels; level++) {
+      const y = level * storeyHeight;
+      const [slabX, slabZ] = at(balconyAlong, 1.05);
+      balcony.box(slabX, y - 0.08, slabZ, balconyWidth, 0.2, 2.1, rot);
+      const [railX, railZ] = at(balconyAlong, 2.03);
+      balcony.box(railX, y + 0.43, railZ, balconyWidth, 0.86, 0.16, rot);
+      for (const side of [-1, 1]) {
+        const [returnX, returnZ] = at(balconyAlong + side * (balconyWidth / 2 - 0.08), 1.05);
+        balcony.box(returnX, y + 0.43, returnZ, 0.16, 0.86, 2.1, rot);
+      }
+    }
+  }
+  if (b.name === "Academic Annex") {
+    const front = annexFront(b);
+    if (front) {
+      const wingHeight = 4.8;
+      const [wx, wz] = front.at(front.wingAlong, front.wingOut);
+      P(B, "#dcc67b").box(wx, wingHeight / 2, wz, front.wingWidth, wingHeight, front.wingDepth, front.rot);
+      B.trim.box(wx, wingHeight - 0.12, wz, front.wingWidth + 0.35, 0.24, front.wingDepth + 0.3, front.rot);
+      B.collider.box(wx, wingHeight / 2, wz, front.wingWidth, wingHeight, front.wingDepth, front.rot);
+      for (const k of [-1, 0, 1]) {
+        const [vx, vz] = front.at(front.wingAlong + k * front.wingWidth * 0.27, front.wingDepth - 0.1);
+        B.dark.box(vx, 3.0, vz, Math.min(1.7, front.wingWidth * 0.2), 0.55, 0.08, front.rot);
+      }
+
+      const [cx, cz] = front.at(front.towerAlong, 0.25);
+      B.glass.prism(cx, cz, front.towerRadius, 0, H + 0.2, 16, front.rot);
+      B.collider.prism(cx, cz, front.towerRadius, 0, H + 0.2, 16, front.rot);
+      for (const y of [H * 0.27, H * 0.52, H * 0.77]) {
+        P(B, "#16447e").prism(cx, cz, front.towerRadius + 0.12, y - 0.18, y + 0.18, 16, front.rot);
+      }
+      const [doorX, doorZ] = front.at(front.towerAlong, front.towerRadius + 0.28);
+      B.dark.box(doorX, 1.65, doorZ, 2.5, 3.1, 0.1, front.rot);
+      for (let i = 0; i < 3; i++) {
+        const [stepX, stepZ] = front.at(front.towerAlong, front.towerRadius + 1.15 - i * 0.7);
+        B.trim.box(stepX, 0.15 + i * 0.3, stepZ, 5.4, 0.3, 0.78, front.rot);
+        B.collider.box(stepX, 0.15 + i * 0.3, stepZ, 5.4, 0.3, 0.78, front.rot);
+      }
+    }
   }
   B.collider.extrude(pts, -1, H);
   B.collider.poly(pts, H, 4);
 }
 
-/** White lettering on the Main Building's terracotta signboard. */
-function MainSign() {
-  const e = ENTRANCES.get("Main Academic Building");
-  const tex = useMemo(() => textTexture("INDIAN INSTITUTE OF ENGINEERING SCIENCE AND TECHNOLOGY, SHIBPUR", { w: 2048, h: 320, bg: "#b4502e", fg: "#fbf3e4", font: 64, border: "", sub: "भारतीय अभियांत्रिकी विज्ञान एवं प्रौद्योगिकी संस्थान, शिबपुर" }), []);
+/** Sign on the relocated IT & Management entrance block. */
+function ITManagementSign() {
+  const e = ENTRANCES.get("IT & Management Sciences Block");
+  const tex = useMemo(() => textTexture("IT & MANAGEMENT SCIENCES", { w: 2048, h: 320, bg: "#b4502e", fg: "#fbf3e4", font: 78, border: "", sub: "DEPARTMENT OF INFORMATION TECHNOLOGY" }), []);
   if (!e) return null;
   return (
     <mesh position={[e.pos[0] + e.normal[0] * 7.66, 5.95, e.pos[1] + e.normal[1] * 7.66]} rotation={[0, Math.atan2(e.normal[0], e.normal[1]), 0]}>
@@ -599,10 +963,141 @@ function MainSign() {
   );
 }
 
+function ScienceTechnologySigns() {
+  const building = BUILDINGS.find((b) => b.name === "Science and Technology Building");
+  const e = ENTRANCES.get("Science and Technology Building");
+  const instituteSign = useMemo(() => textTexture("ACHARYA SATYENDRA NATH BOSE BHAVAN", { w: 2048, h: 240, bg: "#d77c76", fg: "#fff8ef", font: 62, border: "", sub: "IIEST SHIBPUR" }), []);
+  const bankSign = useMemo(() => textTexture("UCO BANK", { w: 768, h: 160, bg: "#e1c765", fg: "#30465d", font: 82, border: "" }), []);
+  if (!building || !e) return null;
+
+  const rotation = Math.atan2(e.normal[0], e.normal[1]);
+  const px = -e.normal[1],
+    pz = e.normal[0];
+  const width = Math.min(SNT_ENTRY_WIDTH, edgeLengthAt(building.pts, e.pos) - 2);
+  const at = (along: number, out: number, y: number): [number, number, number] => [
+    e.pos[0] + px * along + e.normal[0] * out,
+    y,
+    e.pos[1] + pz * along + e.normal[1] * out,
+  ];
+
+  return (
+    <>
+      <mesh position={at(0, SNT_ENTRY_DEPTH + 0.14, 6.45)} rotation={[0, rotation, 0]}>
+        <planeGeometry args={[width - 2, 1.15]} />
+        <meshStandardMaterial map={instituteSign} roughness={0.9} />
+      </mesh>
+      <mesh position={at(width / 2 - 1.8, 0.65, 2.7)} rotation={[0, rotation, 0]}>
+        <planeGeometry args={[2.8, 0.72]} />
+        <meshStandardMaterial map={bankSign} roughness={0.9} />
+      </mesh>
+    </>
+  );
+}
+
+function GuestHouseFrontage() {
+  const building = BUILDINGS.find((b) => b.name === "University Guest House");
+  const e = ENTRANCES.get("University Guest House");
+  const brick = useMemo(() => new THREE.MeshStandardMaterial({ map: brickTexture(), roughness: 0.95, side: THREE.DoubleSide }), []);
+  const frame = useMemo(() => paintMaterial(FACADES.guest.trim), []);
+  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: FACADES.guest.glass, roughness: 0.35, metalness: 0.1, side: THREE.DoubleSide }), []);
+  const sign = useMemo(() => textTexture("GUEST HOUSE", { w: 768, h: 160, bg: "#466451", fg: "#f7f3e8", font: 86, border: "" }), []);
+  if (!building || !e) return null;
+
+  const rotation = Math.atan2(e.normal[0], e.normal[1]);
+  const frontageLength = edgeLengthAt(building.pts, e.pos);
+  const panelWidth = Math.min(12, frontageLength - 1);
+  const panelHeight = building.height - 0.5;
+
+  return (
+    <>
+      <group position={[e.pos[0] + e.normal[0] * 0.06, 0, e.pos[1] + e.normal[1] * 0.06]} rotation={[0, rotation, 0]}>
+        <mesh position={[0, building.height / 2, 0]} material={brick}>
+          <planeGeometry args={[panelWidth, panelHeight]} />
+        </mesh>
+        <mesh position={[0, building.height - 1.6, 0.12]} material={frame}>
+          <boxGeometry args={[4.8, 1.9, 0.14]} />
+        </mesh>
+        <mesh position={[0, building.height - 1.6, 0.21]} material={glass}>
+          <planeGeometry args={[4.48, 1.55]} />
+        </mesh>
+        {[-1.5, -0.5, 0.5, 1.5].map((x) => (
+          <mesh key={x} position={[x, building.height - 1.6, 0.25]} material={frame}>
+            <boxGeometry args={[0.07, 1.5, 0.06]} />
+          </mesh>
+        ))}
+        {[-0.38, 0.38].map((y) => (
+          <mesh key={y} position={[0, building.height - 1.6 + y, 0.25]} material={frame}>
+            <boxGeometry args={[4.45, 0.07, 0.06]} />
+          </mesh>
+        ))}
+        <mesh position={[0, building.height - 0.52, 0.42]} material={frame}>
+          <boxGeometry args={[5.4, 0.22, 0.82]} />
+        </mesh>
+      </group>
+      <group position={[e.pos[0] + e.normal[0] * 0.3, building.height, e.pos[1] + e.normal[1] * 0.3]} rotation={[0, rotation, 0]}>
+        {[-2.8, 2.8].map((x) => (
+          <mesh key={x} position={[x, 0.56, 0]} material={frame}>
+            <boxGeometry args={[0.12, 1.15, 0.12]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.12, 0.04]}>
+          <planeGeometry args={[6.6, 1.1]} />
+          <meshBasicMaterial map={sign} />
+        </mesh>
+      </group>
+    </>
+  );
+}
+
+function AcademicAnnexSign() {
+  const building = BUILDINGS.find((b) => b.name === "Academic Annex");
+  const front = building ? annexFront(building) : null;
+  const sign = useMemo(() => textTexture("ACADEMIC ANNEX", { w: 768, h: 140, bg: "#51432d", fg: "#f1d77c", font: 62, border: "" }), []);
+  if (!front) return null;
+  const [x, z] = front.at(front.wingAlong, front.wingOut + front.wingDepth / 2 + 0.08);
+  return (
+    <mesh position={[x, 1.45, z]} rotation={[0, front.rot, 0]}>
+      <planeGeometry args={[Math.min(5.5, front.wingWidth * 0.8), 0.9]} />
+      <meshStandardMaterial map={sign} roughness={0.85} />
+    </mesh>
+  );
+}
+
+function BoysHostelSign() {
+  const building = BUILDINGS.find((b) => b.name === "1000-Seater Boys' Hostel");
+  const e = ENTRANCES.get("1000-Seater Boys' Hostel");
+  const sign = useMemo(() => textTexture("1000 SEATER BOYS' HOSTEL", { w: 1024, h: 160, bg: "#392d22", fg: "#f1d77c", font: 58, border: "" }), []);
+  if (!building || !e) return null;
+  const px = -e.normal[1],
+    pz = e.normal[0];
+  const x = e.pos[0] + px * -14 + e.normal[0] * 0.53;
+  const z = e.pos[1] + pz * -14 + e.normal[1] * 0.53;
+  return (
+    <mesh position={[x, 4.2, z]} rotation={[0, Math.atan2(e.normal[0], e.normal[1]), 0]}>
+      <planeGeometry args={[8.4, 1.4]} />
+      <meshStandardMaterial map={sign} roughness={0.85} />
+    </mesh>
+  );
+}
+
+function WilliamsHallSign() {
+  const building = BUILDINGS.find((b) => b.name === "Lt. Williams Hall");
+  const e = ENTRANCES.get("Lt. Williams Hall");
+  const sign = useMemo(() => textTexture("LT. WILLIAMS HALL OF RESIDENCE", { w: 1024, h: 128, bg: "#878c69", fg: "#f0f0df", font: 58, border: "" }), []);
+  if (!building || !e) return null;
+  const width = Math.min(17, edgeLengthAt(building.pts, e.pos) - 1.2);
+  return (
+    <mesh position={[e.pos[0] + e.normal[0] * 4.92, 3.8, e.pos[1] + e.normal[1] * 4.92]} rotation={[0, Math.atan2(e.normal[0], e.normal[1]), 0]}>
+      <planeGeometry args={[width - 0.6, 0.78]} />
+      <meshBasicMaterial map={sign} />
+    </mesh>
+  );
+}
+
 function NameBoard({ b }: { b: Building }) {
   const e = ENTRANCES.get(b.name);
   const tex = useMemo(() => textTexture(b.name.toUpperCase(), { w: 512, h: 112, sub: b.meta.verification === "approx" ? "approximate / unverified" : undefined }), [b]);
-  if (!e) return null;
+  if (!e || b.name === "University Guest House" || b.name === "Academic Annex" || b.name === "Lt. Williams Hall" || b.name === "1000-Seater Boys' Hostel" || b.name === "Main Academic Building" || b.name === "IT & Management Sciences Block") return null;
   const px = -e.normal[1],
     pz = e.normal[0];
   const x = e.pos[0] + e.normal[0] * 6.5 + px * 6.5;
@@ -662,6 +1157,37 @@ function contactAO(buildings: Building[]) {
   return g;
 }
 
+function instituteHallNorthFacade(B: Builders, b: Building) {
+  const { minX, maxX, minZ } = b.box;
+  const frontZ = minZ - 0.14;
+  const cx = (minX + maxX) / 2;
+  const trim = P(B, FACADES.institutehall.trim);
+
+  for (const x of [cx - 5, cx, cx + 5]) {
+    const width = 3.5, height = 2.2, y = 1.55;
+    B.dark.box(x, y, frontZ, width, height, 0.14);
+    trim.box(x, y - height / 2, frontZ - 0.02, width + 0.22, 0.14, 0.18);
+    for (let i = 0; i < 12; i++) {
+      const slatY = y - height / 2 + 0.17 + i * 0.16;
+      P(B, "#78604b").box(x, slatY, frontZ - 0.1, width - 0.12, 0.035, 0.04);
+    }
+  }
+
+  const grille = P(B, "#6c6258");
+  for (const offset of [-6.2, -2.2, 2.2, 6.2]) {
+    const x = cx + offset, y = b.height - 2.05, width = 2.2, height = 1.05;
+    B.dark.box(x, y, frontZ, width, height, 0.14);
+    trim.box(x, y + height / 2, frontZ - 0.03, width + 0.24, 0.12, 0.18);
+    trim.box(x, y - height / 2, frontZ - 0.03, width + 0.24, 0.12, 0.18);
+    trim.box(x - width / 2, y, frontZ - 0.03, 0.12, height, 0.18);
+    trim.box(x + width / 2, y, frontZ - 0.03, 0.12, height, 0.18);
+    for (const dy of [-0.25, 0.15]) grille.box(x, y + dy, frontZ - 0.13, width, 0.045, 0.04);
+    for (const dx of [-0.55, 0, 0.55]) grille.box(x + dx, y, frontZ - 0.13, 0.045, height, 0.04);
+  }
+
+  P(B, "#155889").box(cx, b.height - 1.05, minZ - 0.2, 5.3, 0.95, 0.1);
+}
+
 /** All campus buildings, merged into one mesh per facade style (+ shared roof/trim meshes). */
 export function Buildings() {
   const built = useMemo(() => {
@@ -703,6 +1229,16 @@ export function Buildings() {
         <mesh key={p.color} geometry={p.geo} material={paintMaterial(p.color)} castShadow receiveShadow />
       ))}
       {/* LibrarySign and MainSign are rendered in their dedicated building components */}
+      <ComputerCentreSign />
+      <ITManagementSign />
+      <ScienceTechnologySigns />
+      <BoysHostelSign />
+      <WilliamsHallSign />
+      <GuestHouseFrontage />
+      <AcademicAnnexSign />
+      <GymnasiumEntrance />
+      <GymnasiumSign />
+      <InstituteHallSign />
       <mesh geometry={built.dark} material={M.dark} />
       <mesh geometry={built.ao} material={aoMat} renderOrder={2} />
       {BUILDINGS.filter((b) => !b.meta.custom).map((b) => (
@@ -715,16 +1251,99 @@ export function Buildings() {
   );
 }
 
+function InstituteHallSign() {
+  const hall = BUILDINGS.find((building) => building.name === "Institute Hall");
+  const tex = useMemo(() => textTexture("INSTITUTE HALL", { w: 1024, h: 180, bg: "#155889", fg: "#f4f0dc", font: 132, border: "" }), []);
+  if (!hall) return null;
+  return (
+    <mesh position={[hall.center[0], hall.height - 1.05, hall.box.minZ - 0.26]} rotation={[0, Math.PI, 0]}>
+      <planeGeometry args={[5.2, 0.92]} />
+      <meshStandardMaterial map={tex} roughness={0.8} />
+    </mesh>
+  );
+}
+
 /** White lettering on the Library's plum sign band, as in the reference photos. */
 function LibrarySign() {
   const e = ENTRANCES.get("Ramanujan Central Library");
-  const tex = useMemo(() => textTexture("RAMANUJAN CENTRAL LIBRARY", { w: 1024, h: 100, bg: "#8f3128", fg: "#f4f1ea", font: 60, border: "" }), []);
+  const tex = useMemo(() => textTexture("RAMANUJAN CENTRAL LIBRARY", { w: 1024, h: 100, bg: "#6b3a52", fg: "#f4f1ea", font: 60, border: "" }), []);
   if (!e) return null;
   return (
     <mesh position={[e.pos[0] + e.normal[0] * 1.72, 3.35, e.pos[1] + e.normal[1] * 1.72]} rotation={[0, Math.atan2(e.normal[0], e.normal[1]), 0]}>
       <planeGeometry args={[9.6, 0.9]} />
       <meshStandardMaterial map={tex} roughness={0.8} />
     </mesh>
+  );
+}
+
+function ComputerCentreSign() {
+  const e = ENTRANCES.get("Ramanujan Central Library");
+  const library = BUILDINGS.find((b) => b.name === "Ramanujan Central Library");
+  const tex = useMemo(() => textTexture("COMPUTER CENTRE", { w: 640, h: 80, bg: "#8f7680", fg: "#f4f1ea", font: 46, border: "" }), []);
+  if (!e || !library) return null;
+  return (
+    <mesh position={[e.pos[0] + e.normal[0] * 0.93, library.height - 0.9, e.pos[1] + e.normal[1] * 0.93]} rotation={[0, Math.atan2(e.normal[0], e.normal[1]), 0]}>
+      <planeGeometry args={[6.4, 0.56]} />
+      <meshStandardMaterial map={tex} roughness={0.8} />
+    </mesh>
+  );
+}
+
+function pointedArch(width: number, height: number) {
+  const shape = new THREE.Shape();
+  const half = width / 2;
+  const spring = height * 0.62;
+  shape.moveTo(-half, 0);
+  shape.lineTo(-half, spring);
+  shape.quadraticCurveTo(-half, height * 0.24, 0, height);
+  shape.quadraticCurveTo(half, height * 0.24, half, spring);
+  shape.lineTo(half, 0);
+  shape.closePath();
+  return new THREE.ShapeGeometry(shape);
+}
+
+function GymnasiumEntrance() {
+  const e = ENTRANCES.get("Gymnasium");
+  const frame = useMemo(() => pointedArch(4.1, 5.1), []);
+  const door = useMemo(() => pointedArch(3.35, 4.45), []);
+  if (!e) return null;
+  const rotation = Math.atan2(e.normal[0], e.normal[1]);
+  return (
+    <group position={[e.pos[0], 0.45, e.pos[1]]} rotation={[0, rotation, 0]}>
+      <mesh geometry={frame} position={[0, 0, 0.12]} material={paintMaterial("#b95f66")} />
+      <mesh geometry={door} position={[0, 0.12, 0.2]} material={M.dark} />
+      {Array.from({ length: 5 }, (_, i) => (
+        <mesh key={i} position={[0, 0.1 + i * 0.18, 2.45 - i * 0.48]}>
+          <boxGeometry args={[5.2, 0.18, 0.62]} />
+          <primitive object={M.concrete} attach="material" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function GymnasiumSign() {
+  const e = ENTRANCES.get("Gymnasium");
+  const letters = useMemo(
+    () => ["G", "Y", "M"].map((letter) => textTexture(letter, { w: 128, h: 128, bg: "#244366", fg: "#f4f1e7", font: 92, border: "" })),
+    [],
+  );
+  if (!e) return null;
+  const rotation = Math.atan2(e.normal[0], e.normal[1]);
+  const tangent: P2 = [-e.normal[1], e.normal[0]];
+  return (
+    <group>
+      {letters.map((texture, i) => (
+        <mesh
+          key={i}
+          position={[e.pos[0] + tangent[0] * 3.2 + e.normal[0] * 0.16, 4.9 - i * 1.15, e.pos[1] + tangent[1] * 3.2 + e.normal[1] * 0.16]}
+          rotation={[0, rotation, 0]}
+        >
+          <planeGeometry args={[0.78, 0.92]} />
+          <meshBasicMaterial map={texture} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
