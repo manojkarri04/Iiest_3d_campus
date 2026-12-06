@@ -28,7 +28,6 @@ const NEAR: Record<string, string[]> = {
   "west-hostels": ["Hostel food is… character building."],
   bidisha: ["Bidisha Lake is nicest just before sunset."],
   "neem-lake": ["People say you can hear frogs all night from Neem Lake in July."],
-  "study-park": ["The shelter here is a quiet spot to watch the Neem Lake shoreline.", "The walking path follows parts of Neem Lake where the campus map leaves room for it."],
 };
 
 const GENERIC = [

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { BallCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
-import { buildingByName, BUILDINGS } from "@/data/landmarks";
+import { buildingByName } from "@/data/landmarks";
+import { BUILDINGS } from "@/data/landmarks";
 import { CAMPUS_ROADS, GREENS, RIVER, WATER, WORLD, CONTEXT_BUILDINGS, inCampus, greenAt, ROADS } from "@/lib/campus";
 import { P2, distToPolyline, offsetPoly, pointInPoly, rng, samplePolyline } from "@/lib/geo";
 import { ENTRANCES, blocked } from "@/lib/placement";
@@ -12,7 +13,7 @@ import { runtime } from "@/state/runtime";
 import { useGame } from "@/state/useGame";
 import { windUniforms } from "./materials";
 
-type Kind = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 big broadleaf, 1 medium tree, 2 palm, 3 shrub, 4 Ashoka, 5 gulmohar, 6 banyan
+type Kind = 0 | 1 | 2 | 3 | 4 | 5 | 6; // 0 big broadleaf, 1 medium tree, 2 palm, 3 shrub, 4 Ashoka (columnar), 5 gulmohar, 6 banyan
 export interface Plant {
   x: number;
   z: number;

@@ -28,7 +28,7 @@ Ctrl+W closes a tab on Windows/Linux browsers, so **C** is provided as a second 
 - **From photographs:** Clock Tower, Centenary Gate, the Madhusudan Bhavan quadrangle, Main Academic Building,
   S&T Building, Workshop, Slater Hall, and the colour scheme, storey count and facade character of every hall and
   hostel that has a photo. See [`references/`](references/README.md) for every photo, what it verifies and a confidence score.
-- **Still estimated:** Institute Hall's footprint and unseen sides, Downing and Pandya halls, Third Gate; the Library is photo-based on its entrance
+- **Still estimated:** Institute Hall, Downing and Pandya halls, Third Gate; the Library is photo-based on its entrance
   side only. The two academic blocks beside the Main Building use the look of a BESU-era "University building" photo
   whose exact identity is not confirmed. Interiors are representative, not surveyed.
 - **Invented backdrop:** the houses lining the streets outside the wall are procedural infill (OSM maps the streets

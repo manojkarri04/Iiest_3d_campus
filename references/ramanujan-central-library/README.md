@@ -1,21 +1,19 @@
 # Ramanujan Central Library
 
-**Reconstruction confidence:** medium
+**Reconstruction confidence:** medium (entrance front), low (other three sides)  
 **Implementation:** src/game/world/Buildings.tsx (Library block + `LibrarySign`), facade style `library`
 
-## Verified from the user-provided photographs
-- The broad elevation in the supplied photograph has a **curved cream wing** with horizontal courses and strip glazing; the main doors sit
-  under the plum **"RAMANUJAN CENTRAL LIBRARY"** sign band and blue-green curtain glazing.
-- The upper frontage carries a **"COMPUTER CENTRE"** sign above a dark horizontal window slot.
-- The side elevation has long window bays, a green service door and wall-mounted air-conditioning units.
-- Palms, clipped shrubs and bicycle parking frame the entrance.
-- The entrance now faces west at the user's request; its compact frontage is fitted to the mapped west wall.
+## Verified from the references
+- Three storeys, plain **white walls** with sparse rectangular windows.
+- Entrance front, left to right as you face it: a **single-storey curved cream wing** with a strip window;
+  the doors under a **plum band lettered "RAMANUJAN CENTRAL LIBRARY"** with a **blue-green glass curtain wall**
+  above and a second plum fascia at the top; a **taller cream block** with a dark glazed slot.
+- Palms and shrubs in front.
 
 ## Not verified / known differences
-- Exact window counts and side/rear placement remain approximate; the OSM footprint and supplied entrance coordinate
-  anchor the main frontage.
-- The main entrance is on the west-facing short wall at the user's request, so its sign-and-glass composition is
-  compressed compared with the broad photographic elevation; its curved wing is not replicated on this short wall.
+- Both references are video thumbnails of the entrance only, so the sides and rear are generic white walls.
+- Which OSM edge carries the entrance is not confirmed; the game uses the edge nearest a road.
+- Sign band renders maroon rather than the photo's plum; proportions are estimated.
 - The interior is still a representative reading hall.
 
 ## References (viewed in the browser, linked not copied)
